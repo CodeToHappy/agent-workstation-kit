@@ -20,8 +20,9 @@ def _ws(path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="workkit")
+    parser.add_argument("--path", default=".", help="project checkout, default is current directory")
     subs = parser.add_subparsers(dest="command", required=True)
-    init = subs.add_parser("init"); init.add_argument("--path", default=".")
+    subs.add_parser("init")
     guide = subs.add_parser("guides"); guide.add_argument("--apply", action="store_true")
     r = subs.add_parser("route"); r.add_argument("prompt"); r.add_argument("paths", nargs="*")
     task = subs.add_parser("task")
@@ -43,7 +44,7 @@ def main(argv=None):
     try:
         if args.command == "init":
             print(json.dumps({"root": str(Workspace.init(args.path).root)})); return 0
-        ws = _ws(None)
+        ws = _ws(args.path)
         if args.command == "guides": result = project_guides(ws, args.apply)
         elif args.command == "route": result = route(ws, args.prompt, args.paths)
         elif args.command == "audit": result = audit(ws.root, history=args.history, staged=args.staged)
