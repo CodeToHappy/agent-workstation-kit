@@ -74,7 +74,8 @@ def _parser(lang):
     group = command(subs, "memory", "Read or save project memory.", "查询或保存项目记忆。")
     mem = group.add_subparsers(dest="action", required=True, title=t("Actions", "操作"))
     q = command(mem, "search", "Look up notes.", "检索记忆。")
-    q.add_argument("query", help=t("Search text or slug", "关键词或记忆标识"))
+    q.add_argument("query", nargs="?", default="", help=t("Search text or slug", "关键词或记忆标识"))
+    q.add_argument("--file", default="", help=t("Project-relative path", "项目相对路径"))
     q.add_argument("--limit", type=int, default=5, help=t("Maximum results", "最多返回条数"))
     q.add_argument("--history", action="store_true", help=t("Include retired notes", "包含已被替代的记忆"))
     g = command(mem, "get", "Read one original note.", "查看一条记忆的原文。")
@@ -85,6 +86,19 @@ def _parser(lang):
     s.add_argument("body", help=t("Body", "正文"))
     s.add_argument("--layer", default="M5", choices=["M1", "M2", "M3", "M4", "M5"])
     s.add_argument("--supersedes", default="", help=t("Retired IDs, comma separated", "被替代的旧标识，用逗号分隔"))
+    s.add_argument("--touches", default="", help=t("File patterns, comma separated", "文件匹配规则，用逗号分隔"))
+    s.add_argument("--depends-on", default="", help=t("Source IDs", "依赖的记忆标识"))
+    s.add_argument("--verified-at", default="", metavar="YYYY-MM-DD")
+    s.add_argument("--stale-after", default="", metavar="YYYY-MM-DD")
+    command(mem, "review", "Find stale notes and repeated incidents.", "查找过期结论和重复故障。")
+    feedback = command(mem, "feedback", "Rate retrieved evidence.", "评价检索结果。")
+    feedback.add_argument("slug")
+    feedback.add_argument("rating", choices=("helpful", "unhelpful"))
+    promote = command(mem, "promote", "Preview a rule from incidents.", "从故障案例提炼规则，默认预览。")
+    promote.add_argument("slug")
+    promote.add_argument("rule")
+    promote.add_argument("--incidents", required=True)
+    promote.add_argument("--apply", metavar="PLAN", default="")
     command(mem, "reindex", "Rebuild the search index.", "重建搜索索引。")
     aud = command(subs, "audit", "Inspect tracked material.", "检查已跟踪的文件和提交信息。")
     mode = aud.add_mutually_exclusive_group()
@@ -109,12 +123,20 @@ def _run(args):
     if args.command == "memory":
         memory = Memory(ws.state / "memory")
         if args.action == "search":
-            return memory.search(args.query, args.limit, args.history)
+            return memory.search(args.query, args.limit, args.history, path=args.file)
+        if args.action == "review":
+            return memory.review()
+        if args.action == "feedback":
+            return memory.feedback(args.slug, args.rating == "helpful")
+        if args.action == "promote":
+            return memory.promote(args.slug, args.rule, args.incidents, apply=args.apply)
         if args.action == "get":
             return memory.read(args.slug)
         if args.action == "reindex":
             return {"indexed": memory.reindex()}
-        return memory.store(args.slug, args.description, args.body, layer=args.layer, supersedes=args.supersedes)
+        return memory.store(args.slug, args.description, args.body, layer=args.layer, supersedes=args.supersedes,
+                            touches=args.touches, depends_on=args.depends_on,
+                            verified_at=args.verified_at, stale_after=args.stale_after)
     if args.action == "list":
         return jobs.list_tasks(ws, args.all)
     if args.action == "stats":

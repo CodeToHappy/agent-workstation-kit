@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import recall
 from .privacy import categories, clean_text
 from .project import KitError, confined, identity, linked, now
 
@@ -49,6 +51,9 @@ def _parse(path, raw):
     if layer not in LAYERS or fields.get("status", "active") not in {"active", "superseded", "archived"}:
         raise KitError("Invalid memory layer or status.")
     return {
+        **recall.fields(**{k: fields.get(k, "") for k in
+                           ("touches", "depends_on", "verified_at", "stale_after", "derived_from")}),
+        "modified": fields.get("modified", ""),
         "slug": slug, "description": clean_text(fields.get("description") or text.splitlines()[0][:140]),
         "layer": layer, "status": fields.get("status", "active"), "body": text,
         "supersedes": _references(fields.get("supersedes", "")),
@@ -58,7 +63,7 @@ def _parse(path, raw):
 
 def _index(db, root, force):
     files = []
-    fingerprint = hashlib.sha256(b"kit:v1")
+    fingerprint = hashlib.sha256(("kit:v2:" + now()[:10]).encode())
     for path in sorted(root.glob("*.md")):
         if linked(path) or not path.is_file() or path.stat().st_size > MAX_BODY * 4 + 4096:
             raise KitError("Unsupported memory file.")
@@ -76,12 +81,17 @@ def _index(db, root, force):
             if old not in docs:
                 raise KitError("Memory successor is missing or ambiguous.")
             targets[old].add(slug)
+    warnings = recall.warnings(docs, targets)
+    db.execute("DELETE FROM details")
     db.execute("DELETE FROM catalog")
     db.execute("DELETE FROM terms")
     for slug, doc in docs.items():
         choices = targets[slug]
         status = "superseded" if choices else doc["status"]
         successor = next(iter(choices)) if len(choices) == 1 else ""
+        extra = {k: v for k, v in doc.items() if k not in {"body", "description", "status", "layer", "slug", "next"}}
+        extra["review"] = warnings[slug]
+        db.execute("INSERT INTO details VALUES (?,?)", (slug, json.dumps(extra)))
         db.execute("INSERT INTO catalog VALUES(?,?,?,?,?,?)",
                    (slug, doc["description"], doc["layer"], status, successor, doc["body"]))
         db.execute("INSERT INTO terms VALUES(?,?,?)",
@@ -127,6 +137,9 @@ class Memory:
         db.row_factory = sqlite3.Row
         try:
             db.executescript("""
+                CREATE TABLE IF NOT EXISTS details(slug TEXT PRIMARY KEY, extra TEXT);
+                CREATE TABLE IF NOT EXISTS feedback(slug TEXT PRIMARY KEY, score INTEGER);
+                CREATE TABLE IF NOT EXISTS embeddings(slug TEXT PRIMARY KEY, key TEXT, vector BLOB);
                 CREATE TABLE IF NOT EXISTS version(digest TEXT);
                 CREATE TABLE IF NOT EXISTS catalog(
                     slug TEXT PRIMARY KEY, description TEXT, layer TEXT, status TEXT, successor TEXT, body TEXT
@@ -144,26 +157,32 @@ class Memory:
         with self._catalog(force=True) as db:
             return db.execute("SELECT count(*) FROM catalog").fetchone()[0]
 
-    def search(self, query, limit=5, history=False):
-        if not isinstance(query, str) or not query.strip() or not isinstance(limit, int) or not 1 <= limit <= 50:
+    def search(self, query, limit=5, history=False, *, path=""):
+        if (not isinstance(query, str) or not (query.strip() or path)
+                or not isinstance(limit, int) or not 1 <= limit <= 50):
             raise KitError("Supply a query and a limit from 1 to 50.")
         tokens = re.findall(r"\w+(?:-\w+)*", query[:1024].lower())[:32]
-        if not tokens:
+        if not tokens and not path:
             raise KitError("Query has no searchable terms.")
-        match = " OR ".join('"' + _tokens(t) + '"' for t in tokens)
+        # Use bigrams for long Chinese prompts while keeping exact phrases eligible.
+        for phrase in re.findall(r"[\u3400-\u9fff]{4,}", query[:500]):
+            tokens.extend(phrase[i:i + 2] for i in range(len(phrase) - 1))
+        match = " OR ".join('"' + _tokens(t) + '"' for t in dict.fromkeys(tokens[:64]))
         with self._catalog() as db:
-            exact = [r[0] for t in tokens for r in db.execute("SELECT slug FROM catalog WHERE slug=?", (t,))]
-            ranked = db.execute("SELECT slug FROM terms WHERE terms MATCH ? "
-                                "ORDER BY bm25(terms,3,2,1), slug LIMIT ?", (match, limit * 4))
+            docs = self._docs(db)
+            lexical = [r[0] for r in db.execute(
+                "SELECT slug FROM terms WHERE terms MATCH ? ORDER BY bm25(terms,3,2,1),slug LIMIT ?",
+                (match, max(60, limit * 4)))] if match else []
+            ranked = recall.rank(db, docs, query, path, lexical, history, self._scores(db))
             results = {}
-            for slug in dict.fromkeys([*exact, *(r[0] for r in ranked)]):
-                row = db.execute("SELECT * FROM catalog WHERE slug=?", (slug,)).fetchone()
-                chain = [slug]
+            for slug in ranked:
+                row, chain = docs[slug], [slug]
                 if not history:
                     if row["status"] == "archived":
                         continue
-                    row, chain = _resolve(db, slug)
-                item = _result(row)
+                    current, chain = _resolve(db, slug)
+                    row = docs[current["slug"]]
+                item = dict(row)
                 if len(chain) > 1:
                     item["redirect_chain"] = chain
                 results.setdefault(row["slug"], item)
@@ -171,28 +190,90 @@ class Memory:
                     break
             return list(results.values())
 
-    def store(self, slug, description, body, *, layer="M5", supersedes=""):
+    @staticmethod
+    def _scores(db):
+        return dict(db.execute("SELECT slug,score FROM feedback"))
+
+    @staticmethod
+    def _docs(db):
+        scores = Memory._scores(db)
+        return {r["slug"]: {**_result(r), **json.loads(r["extra"]), "feedback": scores.get(r["slug"], 0)}
+                for r in db.execute("SELECT catalog.*,extra FROM catalog JOIN details USING(slug)")}
+
+    def feedback(self, slug, helpful):
+        with self._catalog() as db:
+            row, _ = _resolve(db, _slug(slug))
+            name = row["slug"]
+            db.execute("INSERT INTO feedback VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET score=score+excluded.score",
+                       (name, 1 if helpful else -1))
+            return {"slug": name, "feedback": self._scores(db)[name]}
+
+    def review(self):
+        with self._catalog() as db:
+            docs = self._docs(db)
+        active = [d for d in docs.values() if d["status"] == "active"]
+        covered = {name for d in active if d["layer"] == "M2" and not d["review"] for name in d["derived_from"]}
+        buckets = {}
+        for doc in active:
+            if doc["layer"] == "M4" and doc["slug"] not in covered and not doc["review"]:
+                for path in doc["touches"]:
+                    buckets.setdefault(path, []).append(doc["slug"])
+        return {"active": len(active), "covered": len(covered),
+                "needs_review": {d["slug"]: d["review"] for d in active if d["review"]},
+                "candidates": {p: sorted(ids) for p, ids in buckets.items() if len(ids) >= 2}}
+
+    def promote(self, slug, rule, incidents, *, apply=""):
+        slug, rule = _slug(slug), clean_text(rule)
+        with self._catalog() as db:
+            docs = self._docs(db)
+            ids = sorted(set(_references(incidents)))
+            cases = [docs.get(k) for k in ids]
+            if (slug in docs or len(ids) < 2 or any(not c or c["status"] != "active" or
+                    c["layer"] != "M4" or c["review"] for c in cases)):
+                raise KitError("Choose a new rule ID and at least two active incidents.")
+            shared = sorted(set.intersection(*(set(c["touches"]) for c in cases)))
+            if not shared:
+                raise KitError("The incidents must share a file pattern.")
+            evidence = [{k: v for k, v in case.items() if k != "feedback"} for case in cases]
+            plan_id = hashlib.sha256(json.dumps([slug, rule, evidence], sort_keys=True).encode()).hexdigest()
+            if apply:
+                if apply != plan_id:
+                    raise KitError("Preview changed. Review the incidents again.")
+                self._create(slug, rule, rule, "M2", [], recall.fields(
+                    touches=",".join(shared), derived_from=",".join(ids)))
+        return {"slug": slug, "rule": rule, "paths": shared, "plan": plan_id, "applied": bool(apply),
+                "evidence": [{"id": c["slug"], "summary": c["description"]} for c in cases]}
+
+    def _create(self, slug, description, body, layer, old, fields):
+        path = confined(self.root, slug + ".md")
+        lines = ["---", "name: " + slug, "description: " + description, "layer: " + layer,
+                 "status: active", "modified: " + now()]
+        if old:
+            lines.append("supersedes: [" + ",".join(old) + "]")
+        for k, v in fields.items():
+            if v:
+                lines.append(k + ": " + (",".join(v) if isinstance(v, list) else v))
+        try:
+            with path.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write("\n".join(lines + ["---", "", body.strip(), ""]))
+        except FileExistsError as exc:
+            raise KitError("Note already exists. Use a new ID and --supersedes.") from exc
+
+    def store(self, slug, description, body, *, layer="M5", supersedes="", touches="",
+              depends_on="", verified_at="", stale_after=""):
         slug = _slug(slug)
         if ("\n" in description or "\r" in description or layer not in LAYERS
-                or not body.strip() or len(body) > MAX_BODY or categories(body)):
+                or not body.strip() or len(body) > MAX_BODY or categories(body) or categories(slug)):
             raise KitError("Check the memory header, length and sensitive content.")
         description = clean_text(description)
         old = _references(supersedes)
+        fields = recall.fields(touches, depends_on, verified_at, stale_after)
         with self._catalog() as db:
-            for name in old:
+            for name in old + fields["depends_on"]:
                 row, _ = _resolve(db, name)
                 if row["slug"] != name:
                     raise KitError("Supersede the active version only.")
-            path = confined(self.root, slug + ".md")
-            lines = ["---", "name: " + slug, "description: " + description, "layer: " + layer,
-                     "status: active", "modified: " + now()]
-            if old:
-                lines.append("supersedes: [" + ",".join(old) + "]")
-            try:
-                with path.open("x", encoding="utf-8", newline="\n") as stream:
-                    stream.write("\n".join(lines + ["---", "", body.strip(), ""]))
-            except FileExistsError as exc:
-                raise KitError("Note already exists. Use a new ID and --supersedes.") from exc
+            self._create(slug, description, body, layer, old, fields)
         return {"saved": True, "slug": slug, "supersedes": ",".join(old)}
 
     def read(self, slug):
@@ -201,7 +282,7 @@ class Memory:
             row = db.execute("SELECT * FROM catalog WHERE slug=?", (slug,)).fetchone()
             if not row:
                 raise KitError("Memory note not found.")
-            result = _result(row)
+            result = self._docs(db)[slug]
             if row["status"] == "superseded":
                 current, chain = _resolve(db, slug)
                 result.update(current=current["slug"], redirect_chain=chain,
