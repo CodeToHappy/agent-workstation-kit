@@ -33,6 +33,7 @@ def main(argv=None):
     for action in ("inspect","handoff","gate","close"):
         p = task_sub.add_parser(action); p.add_argument("id"); p.add_argument("--remove", action="store_true")
     n = task_sub.add_parser("note"); n.add_argument("id"); n.add_argument("kind"); n.add_argument("body")
+    task_sub.add_parser("stats")
     c = task_sub.add_parser("check"); c.add_argument("id"); c.add_argument("command", nargs=argparse.REMAINDER)
     mem = subs.add_parser("memory")
     mem_sub = mem.add_subparsers(dest="action", required=True)
