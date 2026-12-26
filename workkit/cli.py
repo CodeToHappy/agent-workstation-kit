@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from . import jobs
+from .board import doctor, write_board
 from .connect import install
 from .context import checkpoint, context, handle_hook, resume
 from .dispatch import dispatch
@@ -43,6 +44,8 @@ def _parser(lang):
     parser.add_argument("--path", default=".", help=t("Project checkout", "项目工作目录"))
     subs = parser.add_subparsers(dest="command", required=True, title=t("Commands", "命令"))
     command(subs, "init", "Create local settings and private state.", "创建项目配置和本地状态库。")
+    command(subs, "doctor", "Check project health and optional integrations.", "检查工作树、记忆和可选集成。")
+    command(subs, "board", "Generate a private HTML snapshot.", "生成本地 HTML 看板快照。")
     connect = command(subs, "connect", "Preview project guides, skills, hooks and MCP.", "预览项目规则、技能、钩子和 MCP。")
     connect.add_argument("--apply", action="store_true", help=t("Install locally", "写入项目文件"))
     command(subs, "hook", "Handle a client event on stdin.", "从标准输入读取客户端事件。")
@@ -142,6 +145,10 @@ def _run(args):
     if args.command == "audit":
         return audit(Path(args.path), history=args.history, staged=args.staged)
     ws = Workspace(args.path)
+    if args.command == "doctor":
+        return doctor(ws)
+    if args.command == "board":
+        return {"file": str(write_board(ws, args.lang))}
     if args.command == "connect":
         return install(ws, apply=args.apply)
     if args.command == "sync":
@@ -237,7 +244,7 @@ def main(argv=None):
         print(json.dumps({"error": message(error, args.lang)}, ensure_ascii=False), file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if args.command == "audit" and not result["ok"]:
+    if args.command in ("audit", "doctor") and not result["ok"]:
         return 1
     if args.command == "task":
         if args.action == "gate" and not result["ready"]:
