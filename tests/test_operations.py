@@ -78,6 +78,13 @@ class TransferTests(Project):
         jobs.start(self.dst, "receive", "Review fruit", "Ada")
 
     def test_explicit_scope_and_import_preview(self):
+        origin = Path(jobs.inspect(self.ws, "pick")["path"])
+        (origin / "basket.py").write_text("value = 4\n", encoding="utf8")
+        self.git("add", "--", "basket.py", cwd=origin)
+        self.git("commit", "-qm", "record a result", cwd=origin)
+        received = jobs.check(self.ws, "pick", [sys.executable, "-c", "pass"])
+        jobs.approve(self.ws, "pick", received["oid"])
+        self.assertTrue(jobs.gate(self.ws, "pick")["ready"])
         plan = export_bundle(self.ws, self.file, ["b"], "pick", self.phrase)
         self.assertEqual(["a", "b"], plan["notes"])
         self.assertFalse(self.file.exists())
@@ -90,6 +97,10 @@ class TransferTests(Project):
         import_bundle(self.dst, self.file, "receive", self.phrase, apply=incoming["plan"])
         self.assertIn("Check the fruit", jobs.handoff(self.dst, "receive"))
         self.assertEqual(0, jobs.stats(self.dst)["checks"])
+        self.assertFalse(jobs.gate(self.dst, "receive")["ready"])
+        imported = jobs.inspect(self.dst, "receive")
+        self.assertIsNone(imported["review_oid"])
+        self.assertFalse((Path(imported["path"]) / "basket.py").exists())
         memory = Memory(self.dst.state / "memory")
         self.assertEqual("b", memory.read("a")["current"])
         self.assertEqual(["basket.py"], memory.read("b")["touches"])
@@ -113,3 +124,14 @@ class TransferTests(Project):
         with self.assertRaises(KitError):
             export_bundle(self.ws, self.home / "other.wk", ["none"], "", self.phrase)
         self.assertFalse((self.dst.state / "memory/a.md").exists())
+
+    def test_reject_outdated_plan_and_private_case_before_export(self):
+        preview = export_bundle(self.ws, self.file, ["b"], "pick")
+        jobs.note(self.ws, "pick", "decision", "A new fact")
+        with self.assertRaises(KitError):
+            export_bundle(self.ws, self.file, ["b"], "pick", self.phrase, apply=preview["plan"])
+        terms = self.home / "terms.txt"
+        terms.write_text("a new fact", encoding="utf8")
+        with patch.dict(os.environ, WORKKIT_PRIVATE_TERMS=str(terms)), self.assertRaises(KitError):
+            export_bundle(self.ws, self.file, ["b"], "pick", self.phrase)
+        self.assertFalse(self.file.exists())

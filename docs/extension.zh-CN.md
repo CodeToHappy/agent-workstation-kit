@@ -37,7 +37,9 @@ workkit doctor
 | `PreToolUse` | 对支持的编辑工具核对路径，拒绝禁止或无法核验的路径，提示文件相关经验或合并前需要人工复核的要求。 |
 | `PreCompact` | 对已识别的任务生成 `.git/workkit/checkpoints/ID.md`。保留手工改过的快照，不读取聊天原文。 |
 
-工作过程中使用 `workkit task note` 记录已确认的信息。没有人记录过的推理无法自动恢复。编辑钩子识别结构化的 Edit、Write、MultiEdit、NotebookEdit 和 apply_patch 事件，不检查所有终端命令。建议先用虚构输入试用。未加载钩子的助手可以直接执行 `workkit task resume` 和 `workkit context --file basket.py`。
+工作过程中使用 `workkit task note` 记录已确认的信息。没有人记录过的推理无法自动恢复。主工作目录中明确输入 `接手 fruit` 时，如果客户端提供了会话标识，所选任务只会绑定到该会话，最多保留 24 小时。进入任务工作树后，以当前工作树为准。交接内容较长时，下一步会排在背景资料前面。
+
+编辑钩子识别结构化的 Edit、Write、MultiEdit、NotebookEdit 和 apply_patch 事件，不检查所有终端命令。建议先用虚构输入试用。未加载钩子的助手可以直接执行 `workkit task resume` 和 `workkit context --file basket.py`。
 
 ## 六个只读 MCP 工具
 

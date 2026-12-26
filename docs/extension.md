@@ -37,7 +37,9 @@ Review and commit the intended project files before opening a task so its worktr
 | `PreToolUse` | Inspect supported edit paths. Deny protected or unverified paths. Show path-specific reminders, or flag paths needing review before merge. |
 | `PreCompact` | Generate `.git/workkit/checkpoints/ID.md` for a recognized worktree. Preserve manually edited snapshots. No transcript is read. |
 
-Add notes with `workkit task note` as you work. An agent cannot recover reasoning nobody recorded. Hooks support structured Edit, Write, MultiEdit, NotebookEdit and apply_patch events. They do not inspect arbitrary shell commands. Test policies with synthetic inputs. If an agent does not load a hook, use `workkit task resume` and `workkit context --file basket.py`.
+Add notes with `workkit task note` as you work. An agent cannot recover reasoning nobody recorded. In the main checkout, an explicit `resume fruit` prompt binds the selection to that client session for up to 24 hours when a session ID is available. The worktree takes priority. Summaries put next steps before long background notes.
+
+Hooks support structured Edit, Write, MultiEdit, NotebookEdit and apply_patch events. They do not inspect arbitrary shell commands. Test policies with synthetic inputs. If an agent does not load a hook, use `workkit task resume` and `workkit context --file basket.py`.
 
 ## MCP without a listener
 
