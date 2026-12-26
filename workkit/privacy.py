@@ -96,8 +96,14 @@ def audit(root, *, history=False, staged=False, terms=(), ref="HEAD", restrict=N
     if staged:
         refs = [None]
     else:
+        if history and git(root, "rev-parse", "--is-shallow-repository") == "true":
+            raise KitError("History requires a full clone.")
         listed = git_call(root, "rev-list", *(["-1"] if not history else []), ref, check=False)
-        refs = listed.stdout.decode("utf-8").splitlines() if listed.returncode == 0 else []
+        if listed.returncode:
+            raise KitError("Cannot inspect the requested revision.")
+        refs = listed.stdout.decode("utf-8").splitlines()
+        if not refs:
+            raise KitError("There is no commit to audit yet.")
     blobs, findings, checked = {}, [], set()
 
     def report(where, flags, revision):

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from tests.support import Project
 from workkit.memory import Memory
@@ -29,15 +30,19 @@ class MemoryTests(Project):
     def test_refuse_cycles_missing_successors_and_links(self):
         self.mem.store("a", "A", "one")
         self.mem.store("b", "B", "two", supersedes="a")
-        (self.mem.root / "b.md").write_text((self.mem.root / "b.md").read_text().replace("supersedes: [a]", "superseded_by: a"), encoding="utf8")
+        changed = self.mem.root / "b.md"
+        changed.write_text("---\nsupersedes: [a]\nsuperseded_by: a\n---\ntwo\n", encoding="utf-8")
         self.mem.reindex()
+        with self.assertRaises(KitError):
+            self.mem.search("a")
+        changed.write_text("---\nsupersedes: [a]\nsuperseded_by: missing\n---\ntwo\n", encoding="utf-8")
         with self.assertRaises(KitError):
             self.mem.search("a")
         linked = self.mem.root / "linked.md"
         try:
             linked.symlink_to(self.root, target_is_directory=False)
         except OSError:
-            self.skipTest("No symlink permission")
+            self.enterContext(patch("workkit.project.linked", side_effect=lambda p: p == linked))
         with self.assertRaises(KitError):
             self.mem.store("linked", "Linked", "no")
 
