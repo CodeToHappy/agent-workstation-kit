@@ -93,7 +93,11 @@ def audit(root, *, history=False, staged=False, terms=(), ref="HEAD", restrict=N
         raise KitError("Choose staged or history, not both.")
     if not re.fullmatch(r"HEAD|[a-f0-9]{40,64}", ref):
         raise KitError("Expected HEAD or a full commit identifier.")
-    refs = [None] if staged else git(root, "rev-list", *(["-1"] if not history else []), ref).splitlines()
+    if staged:
+        refs = [None]
+    else:
+        listed = git_call(root, "rev-list", *(["-1"] if not history else []), ref, check=False)
+        refs = listed.stdout.decode("utf-8").splitlines() if listed.returncode == 0 else []
     blobs, findings, checked = {}, [], set()
 
     def report(where, flags, revision):

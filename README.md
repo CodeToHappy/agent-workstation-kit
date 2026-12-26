@@ -32,6 +32,8 @@ workkit route "fix a documentation typo" docs/intro.md
 workkit memory store old-plan "Old plan" "Use a local file." --layer M3
 workkit memory store current-plan "Current plan" "Use a SQLite index." --layer M3 --supersedes old-plan
 workkit memory search old-plan
+git add . && git commit -m "start orchard"
+workkit audit --history
 \`\`\`
 
 The final command returns the current successor and its redirect path while keeping the old note readable.
@@ -56,7 +58,6 @@ The final command returns the current successor and its redirect path while keep
 
 \`\`\`console
 python -B -m unittest discover -s tests -t .
-workkit audit --history
 \`\`\`
 
 ## Design boundaries

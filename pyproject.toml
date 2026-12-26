@@ -20,7 +20,7 @@ workkit = "workkit.cli:main"
 Repository = "https://github.com/CodeToHappy/agent-workstation-kit"
 
 [tool.setuptools]
-packages = ["workkit"]
+packages = ["workkit", "workkit.data"]
 
 [tool.setuptools.package-data]
 workkit = ["data/*"]
