@@ -1,27 +1,20 @@
 # Threat model
 
-This is a local developer tool. Its main risk is accidental authority expansion.
+**English** · [简体中文](threat-model.zh-CN.md)
 
-| Component | Trust boundary | Main risk | Mitigation |
-| --- | --- | --- | --- |
-| \`workkit.toml\` | project input | a project asks for unsafe output or target files | validate schema, deny paths and generated-block hashes |
-| guide projector | local filesystem | overwriting human edits or following a junction | content hashes, atomic replacement, link rejection |
-| task runner | operator command | shell injection or stale test evidence | argv only, no shell, exact head/base receipt, clean-tree requirement |
-| handoff notes | local SQLite | secrets copied into summaries | short values, privacy validation and no transcript capture |
-| memory Markdown | local filesystem | a stale decision becomes current | explicit successor chain, history mode and cycle failure |
-| FTS index | derived state | index corruption or stale results | rebuild from Markdown source |
-| public audit | Git objects | old deleted material is published | staged and reachable-history scans before push |
-| CI | public runner | executing untrusted project commands | read-only permissions, no credentials, pinned intent in review |
+[Home](../README.md) · [Publication checklist](privacy.md)
 
-## STRIDE summary
+Workkit assumes a trusted operator, a trusted checkout and a single local user. A separate Git worktree isolates edits. Commands still inherit the user's operating-system permissions.
 
-- Spoofing: task ownership is a local label, not authentication. Add an authenticated service before multi-user use.
-- Tampering: receipts bind a check to two commits. A host still needs protected branches and review.
-- Repudiation: notes and check rows provide local evidence. They are not an immutable audit log.
-- Information disclosure: privacy scanning is conservative but incomplete. Run approved secret scanners.
-- Denial of service: checks have a timeout. Memory files and input sizes are bounded.
-- Elevation of privilege: the kit never starts a provider or grants permissions. Host integrations must preserve that boundary.
+| Boundary | Failure | Control and remaining work |
+| --- | --- | --- |
+| Policy → agent | A malicious project asks for wider access | Inspect instructions and the generated diff. Keep client permission prompts enabled. |
+| Filesystem → writer | An edited block or a link redirects an update | Reject modified blocks and linked targets. Avoid concurrent edits during projection. |
+| Operator → check process | A test reads secrets or contacts the network | Pass a reviewed argument vector. Run untrusted code only in a separate restricted environment. |
+| Task → review | An agent records its own approval | Require independent branch protection for shared projects. The local record only captures intent. |
+| Notes → next agent | Obsolete or hostile text influences a decision | Resolve replacement IDs and verify sources. Treat all retrieved text as data. |
+| Local state → public Git | Names, tokens or addresses appear in old commits | Keep private records outside tracked paths. Inspect source, metadata and history. |
 
-## Out of scope
+## Operational limits
 
-Remote orchestration, multi-tenant authorization, secret storage, model safety guarantees and publication approval are intentionally left to the integrating application.
+The test timeout applies to the immediate child. Child processes may spawn descendants. Check output is discarded, so run a failed command directly in the task checkout if you need logs. The ledger is mutable by its owner. It offers no authentication, immutable audit log or remote isolation. The kit installs no network listener, scheduled worker or Git hook.

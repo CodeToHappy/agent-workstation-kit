@@ -1,42 +1,36 @@
-# Privacy model
+# Before you publish
 
-The safest public workstation kit starts by deciding what it will never contain.
+**English** · [简体中文](privacy.zh-CN.md)
 
-## Data classes
+[Home](../README.md) · [Threat model](threat-model.md) · [Private reporting](../SECURITY.md)
 
-| Class | Default treatment |
-| --- | --- |
-| project source | may be committed after review |
-| task title and short notes | local SQLite only |
-| credentials and private keys | never accepted by the public audit |
-| local paths and private addresses | findings, never printed as matches |
-| deleted Git blobs | scanned when history mode is selected |
-| generated indexes | rebuildable, usually ignored |
+A file deleted yesterday can still be in the history you push today. Review the branch you will publish, including every parent commit. A separate repository with fictional examples is usually easier to review than a copy of a private working directory.
 
-## Why history scanning matters
+## Run the checks
 
-Deleting a file from the current tree does not remove it from Git history. The audit walks reachable commits and checks each tree object. It reports a category, revision prefix and redacted file label. It does not echo the matched value.
+From the repository being inspected, use the installed CLI. The first command scans the full index, including unchanged tracked files. The second walks every commit reachable from `HEAD`.
 
-Run before a public push:
-
-\`\`\`console
+```sh
 workkit audit --staged
 workkit audit --history
 git diff --check
-\`\`\`
+git diff --cached --check
+```
 
-The audit is intentionally conservative. Review every finding. Do not rely on a regular expression as proof that a repository is safe.
+For names only you know, create a UTF-8 file **outside** the repository with one literal phrase per line. Run this from the kit checkout when reviewing the kit itself. The [helper](../scripts/audit_public.py) also works from another project when invoked by its full path.
 
-## Adapting local terms
+```sh
+python scripts/audit_public.py --history --terms ../private-terms.txt
+```
 
-Put private terms in a local file outside Git and pass them to the Python API, or create a small wrapper. Do not commit a list of internal names. The sample tests use temporary strings and never use production labels.
+The scanner checks Git paths, commit authors and messages, and UTF-8 blob content. It reports categories, revision prefixes and file labels. It flags links, submodules, binary files and files larger than 1 MiB for manual review. It rejects shallow history. A failed scan must block publication.
 
-## Safe defaults
+## What needs human review
 
-- no network calls
-- no shell interpolation for checks
-- no automatic provider selection
-- no automatic publication
-- no overwrite of linked paths
-- no task transcript capture
-- no content values in audit output
+- Inspect public identity, copyright, licenses and the right to publish each asset.
+- Check diagrams, screenshots, private hostnames, client names, business examples, shell histories, local paths and generated output.
+- Check other branches, tags, release attachments and external storage separately. Only the selected history is scanned.
+- Review local records before exporting them. `.git/workkit/` is local and **unencrypted**. Do not copy that directory into an example.
+- Use an independent secret scanner. Pattern matching can miss secrets and can also report harmless examples. If something leaked, rotate it first and follow [Security](../SECURITY.md).
+
+A clean report means no configured pattern fired on the objects inspected. It cannot establish ownership or confidentiality.

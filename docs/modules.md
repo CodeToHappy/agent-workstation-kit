@@ -1,17 +1,32 @@
-# Modules
+# Module map
 
-## \`workkit.project\`
+**English** · [简体中文](modules.zh-CN.md)
 
-Initializes a project, validates \`workkit.toml\`, projects five guide targets, and explains a routing decision.
+[Home](../README.md) · [How it works](architecture.md) · [Commands](commands.md)
 
-## \`workkit.jobs\`
+Pick one recurring problem and adopt the smallest useful piece.
 
-Creates a linked worktree named from a validated task identifier. Notes are short, categorized and stored in private SQLite. A check accepts only a clean checkout at the same head and base that were planned.
+| Problem | Design choice | Implementation | Check |
+| --- | --- | --- | --- |
+| Guidance drifts across tools | Render one reviewed file into five formats | [Projector](../workkit/project.py) · [Template](../workkit/data/workkit.toml) | [Guide tests](../tests/test_project.py) |
+| A small task consumes a large model | Choose a tier using path policy and task wording | [Router](../workkit/project.py) | [Tier tests](../tests/test_project.py) |
+| Parallel edits collide | Give each task a separate Git worktree | [Tasks](../workkit/jobs.py) | [Branch tests](../tests/test_jobs.py) |
+| A new session repeats old work | Save the latest facts, decisions, rejected paths and actions | [Ledger](../workkit/data/schema.sql) | [Handoff tests](../tests/test_jobs.py) |
+| Search surfaces obsolete facts | Resolve old IDs before returning content | [Memory](../workkit/memory.py) | [Replacement tests](../tests/test_release.py) |
+| A passing check is reused on new code | Track task and base IDs together | [Gate](../workkit/jobs.py) | [Receipt tests](../tests/test_jobs.py) |
+| Private material remains in history | Inspect Git objects and commit metadata | [Scanner](../workkit/privacy.py) · [CLI helper](../scripts/audit_public.py) | [History tests](../tests/test_privacy.py) |
+| A mixed-language team shares scripts | Translate human text and keep JSON keys stable | [CLI](../workkit/cli.py) · [Messages](../workkit/language.py) | [Language tests](../tests/test_languages.py) |
 
-## \`workkit.memory\`
+## When to save something
 
-Stores Markdown notes and rebuilds a local FTS index. The index can be deleted and recreated. \`supersedes\` changes the default read path without deleting evidence.
+Use `task note` for the next operator. Use `memory store` for a reusable conclusion. The five layer labels are conventions for readers. The toolkit does not infer policy from them.
 
-## \`workkit.privacy\`
+| Layer | Good example |
+| --- | --- |
+| M1 · Preference | Use short checklists in handoffs |
+| M2 · Project rule | Validate each count before summing |
+| M3 · Architecture | The inventory service stores integer units |
+| M4 · Incident | A negative second item bypassed the first check |
+| M5 · Progress | The validation patch is ready for review |
 
-Scans staged content or all reachable Git history. It catches common secret shapes, private addresses, machine paths, suspicious filenames and local terms supplied by the operator.
+Run [the full example](../examples/starter-project/README.md) to see these pieces interact.

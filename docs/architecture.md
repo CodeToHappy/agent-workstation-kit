@@ -1,52 +1,41 @@
-# Architecture
+# How a task moves between agents
 
-## One local control plane
+**English** · [简体中文](architecture.zh-CN.md)
 
-The kit uses a project-owned \`workkit.toml\` and a private \`.git/workkit/\` state directory.
+[Home](../README.md) · [Commands](commands.md) · [Example](../examples/starter-project/README.md)
 
-\`\`\`mermaid
-flowchart TD
-    A["workkit.toml<br/>policy + routing"] --> B["guide projector"]
-    A --> C["task manager"]
-    A --> D["capability router"]
-    B --> E["AGENTS.md / CLAUDE.md / GEMINI.md"]
-    C --> F["linked worktree"]
-    C --> G["SQLite evidence"]
-    D --> C
-    H["Markdown memory"] --> I["SQLite FTS index"]
-    I --> J["memory search + successor path"]
-    K["privacy audit"] --> L["staged files + Git history"]
-\`\`\`
+## One policy, several clients
 
-## Projected guidance
+Commit `workkit.toml` after reviewing its rules. `guides` reads the policy from the main checkout. It previews a list of files. With `--apply` it appends or refreshes a marked section in each file. The marker holds a digest of the generated text, normalized across LF and CRLF. A manual change inside the section stops the plan before writing. A later write failure can leave earlier targets updated. Inspect the diff before committing.
 
-Generated sections have a content hash. Human text outside the section is preserved. A changed generated section stops the update rather than overwriting a review.
+## One task, two commits to track
 
-The same policy can produce files for Codex, Claude Code, Gemini, Cursor and Copilot. The project remains the source of truth. Each target may add local text outside the generated block.
+```mermaid
+sequenceDiagram
+    participant A as Ada
+    participant W as Workkit
+    participant L as Lin
+    A->>W: Start at base B, record a decision
+    L->>W: Read the handoff and commit H
+    W->>W: Check clean H on B
+    W-->>L: Save result for (H, B)
+    L->>W: Commit H2
+    W-->>L: Reject old result, check again
+```
 
-## Task lifecycle
+The primary checkout supplies the base branch. A sibling directory holds the new branch. The primary checkout and linked worktrees share the Git common directory, so either agent can read the same ledger. Each check stores the task commit, base commit, result and duration. The gate requires a clean checkout, the current base as an ancestor, a current passing check and any required review.
 
-\`\`\`text
-start -> linked worktree -> note decisions -> run argv check
-     -> receipt for (head, base) -> optional review -> archive
-\`\`\`
+## What survives a new session
 
-The check runner never invokes a shell. It receives an argument vector, removes inherited Git override variables, discards output by default, and records the return code and duration. A receipt becomes stale when either commit moves, the worktree becomes dirty, a policy path is touched, or a later check fails.
+| Location | Contents | Lifetime |
+| --- | --- | --- |
+| `workkit.toml` and generated guides | Reviewed project instructions | Shared if committed |
+| `.git/workkit/state.sqlite` | Tasks, notes, checks and review IDs | Local to this clone |
+| `.git/workkit/memory/*.md` | Human-readable decisions | Local, back up separately |
+| `.git/workkit/memory/index.sqlite` | Search cache | Rebuild with `memory reindex` |
 
-## Memory lifecycle
+## Following a decision
 
-\`\`\`text
-old note --supersedes--> current note
-      |                       |
- history remains          default search target
-\`\`\`
+If `fruit-v2` declares `supersedes: [fruit-v1]`, the search index points from the old ID to the new one. Searching the old ID returns the current summary and body once. Reading the old ID directly preserves the original evidence. Missing, ambiguous and cyclic chains raise an error. Keep notes small. Each search checks the Markdown source for changes. This baseline favors inspectability over very large collections.
 
-The old body is preserved. A query that names the old slug follows a single successor chain. Missing, ambiguous and cyclic chains fail closed. \`history\` is an explicit choice.
-
-## Trust boundaries
-
-- project files are untrusted input
-- generated instructions are data, not executable commands
-- the task runner is a local operator tool, not a remote job queue
-- the memory index is derived state and can be rebuilt
-- public scanning happens before each commit in the examples
+The code is mapped in [Modules](modules.md). See [Threat model](threat-model.md) for trust assumptions.

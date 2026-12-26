@@ -1,71 +1,82 @@
 # Agent Workstation Kit
 
-Portable, local-first building blocks for coding agents.
+**English** · [简体中文](README.zh-CN.md)
 
-This project extracts a small set of engineering patterns that make an agent workstation easier to reproduce and audit:
+**Pick up a coding task in another agent, with its decisions and test evidence intact.**
 
-- one project policy projected into multiple agent instruction files
-- explicit task worktrees with evidence tied to one commit and one base
-- explainable capability routing with human-review paths
-- local Markdown memory with SQLite search and successor-safe history
-- handoff notes that contain decisions, rejected approaches and next steps
-- privacy checks for staged files and reachable Git history
+[Try the demo](#try-the-demo) · [Walkthrough](examples/starter-project/README.md) · [Architecture](docs/architecture.md) · [CLI](docs/commands.md) · [Privacy](docs/privacy.md)
 
-The kit is designed for public repositories. It contains no provider credentials, company endpoints, customer data, or default network service.
+[![Tests](https://github.com/CodeToHappy/agent-workstation-kit/actions/workflows/test.yml/badge.svg)](https://github.com/CodeToHappy/agent-workstation-kit/actions/workflows/test.yml) · Python 3.11+ · Git · [MIT](LICENSE)
 
-## 60-second demo
+A second agent opens your project. Which branch is safe to edit? Why was the first fix rejected? Which commit passed the tests? Workkit keeps the answers beside the repository. A small local CLI connects five client guides, linked Git worktrees, Markdown memory and checks tied to the exact commits under review.
 
-Requirements are Python 3.11+ and Git.
+## Try the demo
 
-\`\`\`console
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# Unix:    source .venv/bin/activate
-python -m pip install -e .
-mkdir orchard && cd orchard
-git init -b stable
-git config user.name Demo
-git config user.email demo@example.org
-workkit init
-workkit guides --apply
-workkit route "fix a documentation typo" docs/intro.md
-workkit memory store old-plan "Old plan" "Use a local file." --layer M3
-workkit memory store current-plan "Current plan" "Use a SQLite index." --layer M3 --supersedes old-plan
-workkit memory search old-plan
-git add . && git commit -m "start orchard"
-workkit audit --history
-\`\`\`
+With Git and Python 3.11+ (SQLite FTS5), run these commands in a terminal. On systems where Python is named `python3`, substitute that name.
 
-The final command returns the current successor and its redirect path while keeping the old note readable.
+```sh
+git clone https://github.com/CodeToHappy/agent-workstation-kit.git
+cd agent-workstation-kit
+python scripts/demo.py --lang en
+```
 
-## What is included
+The [demo script](scripts/demo.py) creates a temporary orchard project. It exercises real Git commits and tests, then removes the temporary project. It uses a fictional handoff between Ada and Lin. No model account, package install or background service is required.
 
-| Module | Purpose | Main entry point |
+```text
+03  FAIL · checking only apples misses negative pears
+04  PASS · both inputs checked
+05  STALE · another commit requires a fresh check
+06  fruit-v1 → fruit-v2 · Check apples and pears.
+07  DONE · 3 checks, 2 passes, 1 archive. History clean.
+```
+
+The first failure is intentional. The final check confirms that the repaired code passed again after a new commit. [Repeat the exercise by hand →](examples/starter-project/README.md)
+
+## How it works
+
+```mermaid
+flowchart LR
+    P["One project policy"] --> G["Five client guides"]
+    P --> T["Task worktree"]
+    M["Markdown decisions"] --> H["Handoff"]
+    T --> H
+    H --> C["Check task + base"]
+    C -->|changed| T
+    C -->|current| R["Review and merge"]
+```
+
+| Everyday question | Command | What you get |
 | --- | --- | --- |
-| Project guides | Render a reviewed policy into five client files | \`workkit guides\` |
-| Task worktrees | Isolate changes and preserve handoff evidence | \`workkit task\` |
-| Routing | Choose a capability budget from scope and policy | \`workkit route\` |
-| Memory | Search local Markdown and follow replacements | \`workkit memory\` |
-| Public audit | Scan staged files or all reachable history | \`workkit audit\` |
+| Which instructions change? | `workkit guides` | A file preview for Codex, Claude Code, Gemini, Cursor and Copilot |
+| Does the change need review? | `workkit route "edit" permissions/model.py` | A tier, a reason and the matching paths |
+| Can I work in parallel? | `workkit task start fruit "Count fruit"` | A separate branch and sibling checkout |
+| Where did we stop? | `workkit task handoff fruit` | Facts, decisions, rejected paths, next steps and evidence |
+| What replaced this decision? | `workkit memory search fruit-v1` | The current text and the path from the old ID |
+| Does the check still count? | `workkit task gate fruit` | A decision bound to the task and base commits |
+| What would a public push expose? | `workkit audit --history` | A report on reachable commits, including deleted files |
 
-## Reproduction path
+## Use it in your own project
 
-1. Read [the architecture](docs/architecture.md).
-2. Try the [starter project](examples/starter-project/README.md).
-3. Run the [test suite](docs/testing.md).
-4. Read the [privacy model](docs/privacy.md) before adapting the scripts.
-5. Copy the modules you need. Keep your provider adapters and credentials outside this repository.
+Install into an active virtual environment from the kit checkout. Replace `../my-project` with a trusted Git checkout that has an initial commit.
 
-\`\`\`console
-python -B -m unittest discover -s tests -t .
-\`\`\`
+```sh
+python -m pip install .
+workkit --path ../my-project init
+workkit --path ../my-project guides
+```
 
-## Design boundaries
+Review `workkit.toml` before running `workkit --path ../my-project guides --apply`. Existing text outside generated sections stays in place. The toolkit keeps task data and memory under the primary checkout's `.git/workkit/`. They stay local when source code is pushed. Keep a separate backup if those records matter.
 
-This repository deliberately does not include a resident model gateway, a hosted memory service, a browser login flow, a company workflow, or an automatic push command. Those are deployment choices and should be implemented behind explicit local interfaces.
+### Switch languages
 
-A successful check is evidence for the exact commit and base recorded in the task database. It is not a general approval of a later checkout.
+Use `workkit --lang zh-CN --help` for one command, or set `WORKKIT_LANG=zh-CN` in your shell. `--lang en` switches back. JSON field names and user-authored text remain stable. [简体中文指南](README.zh-CN.md)
 
-## License
+## Read next
 
-MIT. See [LICENSE](LICENSE).
+- [Module map](docs/modules.md) links each mechanism to code and tests.
+- [Command reference](docs/commands.md) covers exit codes, review and cleanup.
+- [Integration boundaries](docs/extension.md) describes provider and remote-runner adapters.
+- [Privacy checklist](docs/privacy.md) and [threat model](docs/threat-model.md) explain what the checks can miss.
+- [Testing](docs/testing.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+The documentation layout takes inspiration from [Knowledge Compiler](https://github.com/GoogleCloudPlatform/knowledge-compiler). This independent implementation uses the Python standard library and Git at runtime.

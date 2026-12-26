@@ -1,10 +1,14 @@
 # Changelog
 
+**English** · [简体中文](CHANGELOG.zh-CN.md)
+
+[Home](README.md) · [Test the current version](docs/testing.md)
+
 ## 0.1.0
 
-- Projected one policy into five agent instruction targets.
-- Added linked task worktrees, categorized handoff notes and exact check receipts.
-- Added explainable route decisions with review and deny policies.
-- Added Markdown memory, SQLite FTS indexing and successor-safe history.
-- Added staged and reachable-history privacy audits.
-- Added a disposable test suite, starter project, CI and threat model.
+- Generate reviewed guides for five clients from one project policy.
+- Isolate tasks with Git worktrees and bind checks to both the task and base commits.
+- Capture decisions and next steps for handoff.
+- Search Markdown memory in English and Chinese and follow superseded IDs to current text.
+- Check the Git index or reachable history before publication.
+- Switch between English and Simplified Chinese documentation, CLI guidance and the offline orchard demo.
