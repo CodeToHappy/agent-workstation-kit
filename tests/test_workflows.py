@@ -79,6 +79,30 @@ class CommandWorkflowTests(Project):
         msg = json.dumps({"id": 1, "jsonrpc": "2.0", "method": "initialize", "params": {}})
         self.assertIn("tools", self.call("mcp", source=msg)["result"]["capabilities"])
 
+    def test_new_private_terms_cover_existing_task_titles_on_mcp(self):
+        from workkit.mcp import serve
+
+        self.call("task", "start", "fruit", "Example Orchard")
+        terms = self.home / "terms.txt"
+        terms.write_text("Example Orchard", encoding="utf8")
+        request = [{"id": 1, "method": "initialize"},
+                   {"id": 2, "method": "tools/call", "params": {"name": "task_list"}}]
+        source = io.StringIO("".join(json.dumps({"jsonrpc": "2.0", **r}) + "\n" for r in request))
+        out = io.StringIO()
+        with patch.dict(os.environ, WORKKIT_PRIVATE_TERMS=str(terms)):
+            serve(cli.Workspace(self.root), self.root, source, out)
+        self.assertNotIn("Example Orchard", out.getvalue())
+        self.assertTrue(json.loads(out.getvalue().splitlines()[-1])["result"]["isError"])
+
+    def test_memory_identity_cannot_expose_a_private_label(self):
+        terms = self.home / "terms.txt"
+        terms.write_text("offlimits", encoding="utf8")
+        with patch.dict(os.environ, WORKKIT_PRIVATE_TERMS=str(terms)):
+            self.assertIn("error", self.call("task", "start", "offlimits", "Review", code=2))
+            self.assertIn("error", self.call("memory", "store", "example", "Note", "text",
+                                             "--touches", "offlimits.py", code=2))
+            self.assertEqual([], self.call("task", "list"))
+
     def test_no_project_secret_in_instructions_or_preview(self):
         cfg = self.root / "workkit.toml"
         text = cfg.read_text(encoding="utf8")

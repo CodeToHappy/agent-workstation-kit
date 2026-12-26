@@ -135,7 +135,7 @@ def checkpoint(ws, state):
     """Write a derived summary only when the previous one still matches its marker."""
     dest = confined(ws.state, "checkpoints/" + identity(state["id"]) + ".md")
     before = dest.read_bytes() if dest.is_file() else None
-    if before:
+    if before is not None:
         marker, _, body = before.partition(b"\n")
         if marker != _marker(body):
             return {"saved": False, "reason": "manual edits"}

@@ -31,6 +31,8 @@ def start(ws, task, title, owner):
     base = git(ws.root, "branch", "--show-current")
     if not base:
         raise KitError("Switch the primary checkout to a named branch first.")
+    clean_text(task, 64)
+    clean_text(base)
     oid = git(ws.root, "rev-parse", "--verify", "refs/heads/" + base)
     with ws.db() as db:
         if path.exists() or db.execute("SELECT 1 FROM tasks WHERE id=?", (task,)).fetchone():

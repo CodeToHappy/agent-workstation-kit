@@ -5,6 +5,7 @@ import sqlite3
 from . import __version__, jobs
 from .context import MAX_INPUT, context, resume
 from .memory import Memory
+from .privacy import categories
 from .project import KitError
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -103,8 +104,8 @@ def serve(ws, cwd, source, output, lang="en"):
                 continue
             try:
                 text = json.dumps(_call(ws, cwd, name, args, lang), ensure_ascii=False)
-                if len(text) > 32000:
-                    raise KitError("Result too large")
+                if len(text) > 32000 or categories(text):
+                    raise KitError("Result too large or sensitive")
                 reply(rid, {"content": [{"type": "text", "text": text}], "isError": False})
             except (OSError, ValueError, KitError, sqlite3.Error):
                 reply(rid, {"content": [{"type": "text", "text": "Check the task or memory ID and local data."}],
