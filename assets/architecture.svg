@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="742" viewBox="0 0 1320 742" role="img" aria-labelledby="title desc">
+  <title id="title">Workkit local architecture</title>
+  <desc id="desc">Four command groups process project policy, task commits, versioned notes and Git objects. The task gate checks both commits. Task evidence, note sources and the SQLite search cache stay in the clone.</desc>
+  <style>
+    text { font-family: "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif; fill: #122939; }
+    .label { font-size: 21px; font-weight: 700; letter-spacing: 2px; fill: #476173; }
+    .name { font-size: 28px; font-weight: 600; }
+    .sub { font-size: 23px; fill: #435e72; }
+    .mono { font-family: Consolas,"Liberation Mono",monospace; font-size: 23px; }
+    .cmd { font-family: Consolas,"Liberation Mono",monospace; font-size: 29px; font-weight: bold; fill: #f3f9ff; }
+    .file { font-family: Consolas,"Liberation Mono",monospace; font-size: 22px; fill: #a6bdcb; }
+  </style>
+  <rect width="1320" height="742" rx="22" fill="#f2f6f9"/>
+  <rect x="455" y="22" width="410" height="548" rx="20" fill="#0d1c29"/>
+  <text class="label" x="46" y="72">INPUTS</text>
+  <text class="label" x="940" y="72">OUTPUTS</text>
+  <g transform="translate(490 48)" stroke="#54e2bf" stroke-width="3" stroke-linecap="round" fill="none">
+    <circle cx="5" cy="4" r="4"/><circle cx="5" cy="30" r="4"/><circle cx="23" cy="4" r="4"/>
+    <path d="M5 8v18M5 20l18-9V8"/>
+  </g>
+  <text x="542" y="73" style="font-size:27px;font-weight:bold;fill:#f5faff">Workkit CLI</text>
+  <text x="831" y="72" text-anchor="end" style="font-size:20px;fill:#a9becc">Python + Git</text>
+  <path d="M482 100H838 M482 216H838 M482 332H838 M482 448H838" fill="none" stroke="#304756" stroke-width="2"/>
+  <path d="M40 216H379M941 216H1281 M40 332H379M941 332H1281 M40 448H379M941 448H1281" stroke="#d8e3ea" stroke-width="2" fill="none"/>
+  <g transform="translate(0 158)">
+    <rect x="42" y="-28" width="56" height="56" rx="16" fill="#d8f4ec"/>
+    <g transform="translate(55 -15)" fill="none" stroke="#036b59" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l5 5v17H7z M16 4v6h6 M11 15h7 M11 20h7"/></g>
+    <text class="name" x="117" y="-4">Project policy</text>
+    <text class="mono" x="117" y="29">workkit.toml</text>
+    <path d="M391 0h49m-10-9 10 9-10 9 M880 0h44m-10-9 10 9-10 9" fill="none" stroke="#6a8698" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="490" y="-4" style="font-family:monospace;font-size:29px;fill:#54e2bf">$</text>
+    <text class="cmd" x="523" y="-4">guides · route</text>
+    <text class="file" x="523" y="29">project.py</text>
+    <text class="name" x="940" y="-4">Five client guides</text>
+    <text class="sub" x="940" y="29">Task tier and review paths</text>
+  </g>
+  <g transform="translate(0 274)">
+    <rect x="42" y="-28" width="56" height="56" rx="16" fill="#e3eeff"/>
+    <g transform="translate(55 -15)" fill="none" stroke="#215eae" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="3"/><circle cx="8" cy="24" r="3"/><circle cx="22" cy="6" r="3"/><path d="M8 9v12 M22 9v1q0 6-7 6H8"/></g>
+    <text class="name" x="117" y="-4">Git worktree</text>
+    <text class="sub" x="117" y="29">Task and base commits</text>
+    <path d="M391 0h49m-10-9 10 9-10 9 M880 0h44m-10-9 10 9-10 9" fill="none" stroke="#6a8698" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="490" y="-4" style="font-family:monospace;font-size:29px;fill:#82c3ff">$</text>
+    <text class="cmd" x="523" y="-4">task</text>
+    <text class="file" x="523" y="29">jobs.py</text>
+    <text class="name" x="940" y="-4">Handoff and merge gate</text>
+    <text class="sub" x="940" y="29">Notes, checks and reviews</text>
+  </g>
+  <g transform="translate(0 390)">
+    <rect x="42" y="-28" width="56" height="56" rx="16" fill="#eee8ff"/>
+    <g transform="translate(55 -15)" fill="none" stroke="#6944ac" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5q6-2 11 2 5-4 11-2v18q-6-2-11 2-5-4-11-2z M15 7v18"/></g>
+    <text class="name" x="117" y="-4">Markdown notes</text>
+    <text class="sub" x="117" y="29">Note IDs and supersedes</text>
+    <path d="M391 0h49m-10-9 10 9-10 9 M880 0h44m-10-9 10 9-10 9" fill="none" stroke="#6a8698" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="490" y="-4" style="font-family:monospace;font-size:29px;fill:#c3adff">$</text>
+    <text class="cmd" x="523" y="-4">memory</text>
+    <text class="file" x="523" y="29">memory.py</text>
+    <text class="name" x="940" y="-4">Current rule or history</text>
+    <text class="sub" x="940" y="29">Old IDs resolve to new notes</text>
+  </g>
+  <g transform="translate(0 506)">
+    <rect x="42" y="-28" width="56" height="56" rx="16" fill="#fff0d7"/>
+    <g transform="translate(55 -15)" fill="none" stroke="#995411" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3 25 7v7q0 9-10 13Q5 23 5 14V7z M10 15l3 3 7-7"/></g>
+    <text class="name" x="117" y="-4">Git objects</text>
+    <text class="sub" x="117" y="29">Index or commit history</text>
+    <path d="M391 0h49m-10-9 10 9-10 9 M880 0h44m-10-9 10 9-10 9" fill="none" stroke="#6a8698" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="490" y="-4" style="font-family:monospace;font-size:29px;fill:#ffcb79">$</text>
+    <text class="cmd" x="523" y="-4">audit</text>
+    <text class="file" x="523" y="29">privacy.py</text>
+    <text class="name" x="940" y="-4">Privacy report</text>
+    <text class="sub" x="940" y="29">Paths and risk categories</text>
+  </g>
+  <rect x="26" y="598" width="1268" height="118" rx="17" fill="#deeaf0"/>
+  <path d="M282 622v70M563 622v70M862 622v70" stroke="#c0d2dc" stroke-width="2"/>
+  <text x="53" y="648" class="name" style="font-size:24px">Local to this clone</text>
+  <text x="53" y="682" class="mono">.git/workkit/</text>
+  <text class="sub" x="309" y="648">Tasks and checks</text>
+  <text class="mono" x="309" y="682">state.sqlite</text>
+  <text class="sub" x="595" y="648">Note sources</text>
+  <text class="mono" x="595" y="682">memory/*.md</text>
+  <text class="sub" x="896" y="648">Search index</text>
+  <text class="mono" x="896" y="682">memory/index.sqlite</text>
+</svg>

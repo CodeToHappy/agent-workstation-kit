@@ -4,6 +4,12 @@
 
 [Home](../README.md) · [Commands](commands.md) · [Example](../examples/starter-project/README.md)
 
+## Inside the local CLI
+
+[![Policy, worktrees, Markdown notes and Git history enter four local modules. The ledger, memory and search index remain under .git/workkit/.](../assets/architecture.svg)](../assets/architecture.svg)
+
+Read across each row from input to command group to result. The bottom band lists the files that stay on this machine. The [Orchard replay](../assets/orchard.gif) shows the handoff and the checks in action.
+
 ## One policy, several clients
 
 Commit `workkit.toml` after reviewing its rules. `guides` reads the policy from the main checkout. It previews a list of files. With `--apply` it appends or refreshes a marked section in each file. The marker holds a digest of the generated text, normalized across LF and CRLF. A manual change inside the section stops the plan before writing. A later write failure can leave earlier targets updated. Inspect the diff before committing.

@@ -4,6 +4,12 @@
 
 [首页](../README.zh-CN.md) · [命令手册](commands.zh-CN.md) · [动手练习](../examples/starter-project/README.zh-CN.md)
 
+## 本地命令行架构
+
+[![项目规则、工作树、Markdown 笔记和 Git 历史分别由四个本地模块处理。任务记录、记忆与搜索索引保存在 .git/workkit/ 下。](../assets/architecture.zh-CN.svg)](../assets/architecture.zh-CN.svg)
+
+从左到右看每一行，可以找到输入、命令组和对应结果。底部列出了保存在本机的文件。[果园项目回放](../assets/orchard.zh-CN.gif)展示了交接、测试和合并检查的过程。
+
 ## 一份规则供多个客户端使用
 
 审核 `workkit.toml` 后再提交。`guides` 从主工作目录读取规则，默认列出会变化的文件。加上 `--apply` 后，它会在各文件中追加或刷新一段带标记的内容。标记保存了正文摘要，计算前会统一 LF 和 CRLF。若有人直接改过生成区，工具会在写入前停止。每个文件独立更新，如果中途遇到磁盘错误，前面的文件可能已经更新。提交前请检查差异。

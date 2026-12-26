@@ -2,17 +2,33 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Pick up a coding task in another agent, with its decisions and test evidence intact.**
-
-[Try the demo](#try-the-demo) · [Walkthrough](examples/starter-project/README.md) · [Architecture](docs/architecture.md) · [CLI](docs/commands.md) · [Privacy](docs/privacy.md)
+**Hand off a coding task with its decisions, working branch and test evidence intact.**
 
 [![Tests](https://github.com/CodeToHappy/agent-workstation-kit/actions/workflows/test.yml/badge.svg)](https://github.com/CodeToHappy/agent-workstation-kit/actions/workflows/test.yml) · Python 3.11+ · Git · [MIT](LICENSE)
 
-A second agent opens your project. Which branch is safe to edit? Why was the first fix rejected? Which commit passed the tests? Workkit keeps the answers beside the repository. A small local CLI connects five client guides, linked Git worktrees, Markdown memory and checks tied to the exact commits under review.
+[Run the demo](#try-the-demo) · [Architecture](#architecture) · [Walkthrough](examples/starter-project/README.md) · [Commands](docs/commands.md) · [Privacy](docs/privacy.md)
+
+[![Orchard CLI replay. Ada hands a task to Lin. A negative input fails a check, a new commit invalidates a pass, and a fresh check clears the gate.](assets/orchard.gif)](examples/starter-project/README.md)
+
+*26.7 seconds · Actual [Orchard demo](scripts/demo.py) results, condensed to key fields. [Open the GIF](assets/orchard.gif) · [Recreate it](docs/testing.md#rebuild-the-replay)*
+
+<details>
+<summary>Read the eight steps without animation</summary>
+
+1. `guides --apply` writes the five files in the preview.
+2. `task handoff fruit` gives Lin the decision to check both fruit counts before adding.
+3. Checking only apples misses a negative pear count. The test returns `code: 1` and `accepted: false`.
+4. Checking both inputs makes the test pass.
+5. A documentation commit changes the task revision. `task gate fruit` reports `ready: false` and `missing or stale check`.
+6. A new check on that same revision restores `ready: true`.
+7. `memory search fruit-v1` follows `fruit-v1 → fruit-v2` and returns the revised rule.
+8. `task stats` reports three checks, two accepted and one task archived.
+
+</details>
 
 ## Try the demo
 
-With Git and Python 3.11+ (SQLite FTS5), run these commands in a terminal. On systems where Python is named `python3`, substitute that name.
+Run this with Git and Python 3.11+ with SQLite FTS5. Substitute `python3` if needed.
 
 ```sh
 git clone https://github.com/CodeToHappy/agent-workstation-kit.git
@@ -20,30 +36,15 @@ cd agent-workstation-kit
 python scripts/demo.py --lang en
 ```
 
-The [demo script](scripts/demo.py) creates a temporary orchard project. It exercises real Git commits and tests, then removes the temporary project. It uses a fictional handoff between Ada and Lin. No model account, package install or background service is required.
+The script creates a temporary Git repository, commits changes, runs the tests and removes the project. Ada and Lin are fictional. The first test fails on purpose. No model account, package installation or background service is required. [Follow the exercise by hand →](examples/starter-project/README.md)
 
-```text
-03  FAIL · checking only apples misses negative pears
-04  PASS · both inputs checked
-05  STALE · another commit requires a fresh check
-06  fruit-v1 → fruit-v2 · Check apples and pears.
-07  DONE · 3 checks, 2 passes, 1 archive. History clean.
-```
+## Architecture
 
-The first failure is intentional. The final check confirms that the repaired code passed again after a new commit. [Repeat the exercise by hand →](examples/starter-project/README.md)
+Workkit runs locally. Project policy can travel with the code. Task notes, check results and Markdown memory stay in the clone that created them.
 
-## How it works
+[![Four Workkit modules turn policy, Git worktrees, notes and repository history into client guides, task handoffs, current rules and privacy reports. Local state stays under .git/workkit/.](assets/architecture.svg)](assets/architecture.svg)
 
-```mermaid
-flowchart LR
-    P["One project policy"] --> G["Five client guides"]
-    P --> T["Task worktree"]
-    M["Markdown decisions"] --> H["Handoff"]
-    T --> H
-    H --> C["Check task + base"]
-    C -->|changed| T
-    C -->|current| R["Review and merge"]
-```
+[Open the architecture map](assets/architecture.svg) · [Trace a handoff](docs/architecture.md) · [Read the source by module](docs/modules.md)
 
 | Everyday question | Command | What you get |
 | --- | --- | --- |

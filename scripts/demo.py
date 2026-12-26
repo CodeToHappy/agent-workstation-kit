@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples" / "starter-project"
 
 
-def run(lang):
+def run(lang, *, observe=None):
+    """Optionally pass each successful invocation and its decoded result to a local renderer."""
     def say(en, zh):
         print(zh if lang == "zh-CN" else en, flush=True)
 
@@ -37,7 +38,10 @@ def run(lang):
         return command(folder, ["git", *args])
 
     def kit(*args, expected=0):
-        return json.loads(command(project, [sys.executable, "-B", "-m", "workkit", *args], expected))
+        result = json.loads(command(project, [sys.executable, "-B", "-m", "workkit", *args], expected))
+        if observe is not None:
+            observe(args, result)
+        return result
 
     def require(condition, hint):
         if not condition:
@@ -76,7 +80,7 @@ def run(lang):
             receipt = kit(*runner, expected=expected)
             require(receipt["code"] == expected and receipt["accepted"] == (expected == 0), "Check mismatch")
             if expected:
-                say("03  FAIL · checking only apples misses negative pears", "03  测试按预期失败，单查苹果会漏掉负数梨")
+                say("03  FAIL · a negative pear count slips through", "03  测试按预期失败，梨的数量为负时没有报错")
         require(kit("task", "gate", "fruit")["ready"], "Pass expected")
         say("04  PASS · both inputs checked", "04  测试通过，两个输入都已检查")
         (tree / "README.md").write_text("# Orchard\n", encoding="utf-8")

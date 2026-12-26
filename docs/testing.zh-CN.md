@@ -29,3 +29,18 @@ git diff --check
 | 演示脚本 | 一次预期失败、两次通过、归档一个任务 |
 
 [持续集成配置](../.github/workflows/test.yml)在干净的检出目录运行。测试通过后仍要单独确认资料可以公开，详见[隐私检查](privacy.zh-CN.md)。
+
+## 重新生成动图
+
+[生成脚本](../scripts/render_demo.py)会运行首页的[离线练习](../scripts/demo.py)，从实际返回的 JSON 里选取字段，并排版交接记录。回放会缩短提交号，用 `python` 代替本机解释器路径，调整播放节奏。整个过程无需读取桌面或终端历史。提交来自临时果园仓库，每次运行的提交号可能不同。
+
+只有制作动图时需要 Pillow。请在工具仓库根目录激活虚拟环境，选择一个新的输出目录。
+
+```sh
+python -m pip install "Pillow>=10"
+python -X utf8 scripts/render_demo.py --out out/replay
+```
+
+默认生成中英文两份动图。只生成简体中文版时加 `--lang zh-CN`，只生成英文版时加 `--lang en`。如需指定字体，可将 `WORKKIT_FONT_BODY`、`WORKKIT_FONT_BOLD`、`WORKKIT_FONT_MONO`、`WORKKIT_FONT_HAN` 和 `WORKKIT_FONT_HAN_BOLD` 设为本机字体文件路径。最后两项需要支持简体中文。[架构图 SVG](../assets/architecture.zh-CN.svg)可以直接编辑。
+
+更换动图前，请逐段检查画面。在本仓库根目录运行[发布脚本](../scripts/audit_public.py)时，它会按文件路径和 SHA-256 单独列出已复核的 GIF。字节变化或文件改名都会重新触发检查。历史扫描仍需保留旧版本摘要。安装后的 `workkit audit` 命令依旧会标记所有二进制文件。

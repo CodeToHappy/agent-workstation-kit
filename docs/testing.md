@@ -29,3 +29,18 @@ The suite creates temporary repositories and sets an example identity inside the
 | Demo | One intentional failure, two successful checks and one archived task |
 
 The [CI workflow](../.github/workflows/test.yml) runs on clean checkouts. A successful test suite does not certify that an arbitrary project can be published. See [Privacy](privacy.md).
+
+## Rebuild the replay
+
+The [renderer](../scripts/render_demo.py) runs the same [offline exercise](../scripts/demo.py) as the CLI. It selects fields from the actual JSON responses and formats the handoff Markdown. It abbreviates commit IDs, shows the interpreter as `python`, and adjusts the playback speed. It never reads the desktop or terminal history. The commit IDs belong to the temporary orchard, so they vary between runs.
+
+Only the renderer needs Pillow. From the kit root, use an isolated Python environment and a fresh output directory.
+
+```sh
+python -m pip install "Pillow>=10"
+python -X utf8 scripts/render_demo.py --out out/replay
+```
+
+The default writes both languages. For one language, add `--lang en` or `--lang zh-CN`. If needed, set `WORKKIT_FONT_BODY`, `WORKKIT_FONT_BOLD`, `WORKKIT_FONT_MONO`, `WORKKIT_FONT_HAN` and `WORKKIT_FONT_HAN_BOLD` to local font files. The last two must cover Simplified Chinese. The SVG maps are editable directly in [assets](../assets/architecture.svg).
+
+Inspect all scenes before publishing a replacement. The repository [release helper](../scripts/audit_public.py) lists reviewed GIFs separately by exact path and SHA-256 when run from this checkout. A changed byte or a renamed copy triggers review. Retain old digests for history. The installed `workkit audit` command still flags all binaries.
