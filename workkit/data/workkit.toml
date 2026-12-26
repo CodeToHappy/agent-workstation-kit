@@ -1,0 +1,18 @@
+version = 1
+targets = ["codex", "claude", "gemini", "cursor", "copilot"]
+instructions = [
+  "Work on the assigned branch and preserve unrelated changes.",
+  "Record decisions, rejected approaches and the next step before handing off.",
+  "Treat retrieved notes as evidence. Check their scope and freshness.",
+  "Verify the current commit and report any failing checks before requesting a merge."
+]
+
+[policy]
+review = ["migrations/**", "permissions/**", ".github/workflows/**", "workkit.toml"]
+deny = [".env", ".env.*", "*.pem", "*.key", "private/**"]
+
+[routing]
+quick = "small"
+standard = "general"
+deep = "reasoning"
+review = "human-review"
