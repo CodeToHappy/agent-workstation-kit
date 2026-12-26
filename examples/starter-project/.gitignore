@@ -1,0 +1,7 @@
+*.sqlite
+.git/workkit/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.cursor/
+.github/
