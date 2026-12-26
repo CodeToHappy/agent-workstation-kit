@@ -85,3 +85,30 @@ class HookTests(Project):
             context(self.ws, "", path="../secrets")
         self.assertEqual({}, self.hook("UserPromptSubmit", prompt="Reject negatives\n[Request interrupted by user]\nOK"))
         self.assertEqual({}, process_hook(self.ws, {"hook_event_name": "SessionStart", "cwd": str(self.home)}))
+
+    def test_explicit_root_resume_is_bound_to_one_session_only(self):
+        source = {"cwd": str(self.root), "session_id": "specific-session"}
+        joined = self.hook("UserPromptSubmit", prompt="接手 fruit", **source)
+        self.assertIn("Check pears", str(joined))
+        self.assertEqual({}, self.hook("SessionStart", cwd=str(self.root), session_id="new"))
+        self.assertIn("Check pears", str(self.hook("SessionStart", **source)))
+        self.hook("PreCompact", **source)
+        self.assertTrue((self.ws.state / "checkpoints" / "fruit.md").exists())
+        self.assertNotIn(b"specific-session", (self.ws.state / "state.sqlite").read_bytes())
+        jobs.close(self.ws, "fruit")
+        self.assertEqual({}, self.hook("SessionStart", **source))
+
+    def test_long_handoff_keeps_the_next_action_ahead_of_details(self):
+        for kind in ("fact", "decision", "rejected"):
+            for number in range(2):
+                jobs.note(self.ws, "fruit", kind, str(number) + "sample " * 65)
+        jobs.note(self.ws, "fruit", "next", "Confirm the second count")
+        output = self.hook("SessionStart")["hookSpecificOutput"]["additionalContext"]
+        self.assertLess(len(output), 2300)
+        self.assertIn("Confirm the second count", output)
+        payload = json.loads(output.split("\n", 1)[1])
+        self.assertEqual("fruit", payload["id"])
+
+    def test_unknown_checkout_or_large_input_does_not_leak_context(self):
+        self.assertEqual({}, self.hook("UserPromptSubmit", prompt="Reject negatives", cwd=str(self.home)))
+        self.assertEqual({}, self.hook("UserPromptSubmit", prompt="[Conversation context carried over\nReject negatives"))
