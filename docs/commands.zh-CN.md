@@ -68,6 +68,41 @@ workkit memory reindex
 
 标识使用英文字母、数字、短横线和下划线。更新时使用新的标识。默认返回最多 5 条结果，`--limit` 可设为 1 至 50。分类方法见[记忆分层](modules.zh-CN.md)。
 
+## 接入客户端并恢复任务
+
+```sh
+workkit connect
+workkit connect --apply
+workkit doctor
+workkit task resume fruit
+workkit task checkpoint fruit
+workkit context "数量为负" --file basket.py
+workkit --lang zh-CN board
+```
+
+在主工作目录先预览 `connect` 的文件清单，再决定是否写入。在任务工作树内使用 `resume` 和 `checkpoint` 时可以省略任务标识。快照根据任务记录生成，不读取对话。恢复时会再次核对 Git 状态。看板是保存在 `.git/workkit/` 的静态 HTML 文件，可能含有私人摘要，重新运行命令即可刷新。
+
+使用 `workkit dispatch "修正文档" docs/guide.md` 查看程序选择。只有显式添加 `--run` 才会启动程序。钩子、只读 MCP、模型程序、本地向量检索和加密交接的配置见[接入指南](extension.zh-CN.md)。
+
+## 维护可复用的经验
+
+```sh
+workkit memory store pear "梨的数量为负" "遗漏第二项校验" --layer M4 --touches basket.py
+workkit memory store apple "苹果数量为负" "遗漏第一项校验" --layer M4 --touches basket.py
+workkit memory review
+workkit memory promote count-check "检查每一项输入" --incidents pear,apple --exclude tests/test_basket.py
+```
+
+先看提议的适用范围和证据。同意后在最后一条命令末尾添加 `--apply PLAN`，把 `PLAN` 换成刚才返回的 `plan`。至少需要两条不同的生效 M4 记录且有共同的文件匹配规则。如果会误中反例路径，提议会被拒绝。通过后在 M2 笔记中记录依据，不修改业务代码。演示脚本只会在临时项目中自动使用预览结果。
+
+```sh
+workkit memory search --file basket.py
+workkit memory feedback count-check helpful
+workkit memory correct count-check count-check-v2 "求和前分别校验两个输入"
+```
+
+纠错默认只做预览。请检查完整的替代正文，尤其是在原笔记较长时。再次执行并添加本次的 `--apply PLAN`，即可新建一个 M1、M2 或 M3 版本。已有标识不能覆盖。通过 `--depends-on` 引用旧版本的结论会进入待复核清单。用 `--stale-after YYYY-MM-DD` 指定复核日期，`--verified-at YYYY-MM-DD` 记录最近一次实际验证日期。日期按 UTC 处理。评价可选 `helpful` 或 `unhelpful`，只影响排序，保存在可重建的检索索引中。
+
 ## 隐私检查和退出码
 
 ```sh
@@ -80,7 +115,7 @@ workkit audit --history
 | 退出码 | 含义 |
 | --- | --- |
 | 0 | 命令完成。分级建议返回后，执行前还要检查 `blocked` 字段。 |
-| 1 | 测试失败、合并条件未满足或审查命中风险。 |
+| 1 | 测试失败、合并条件未满足、健康检查异常或审查命中风险。 |
 | 2 | 参数错误、仓库不可用或操作未能完成。 |
 
 本地和持续集成的验证方式见[测试方法](testing.zh-CN.md)。

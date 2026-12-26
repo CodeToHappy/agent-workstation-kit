@@ -27,6 +27,10 @@ The scanner checks Git paths, commit authors and messages, and UTF-8 blob conten
 
 ## What needs human review
 
+Set `WORKKIT_PRIVATE_TERMS` to an **absolute path outside Git** to use a private UTF-8 terms file during normal operation. Each nonblank line is a literal phrase. The check is case-insensitive. A configured but unreadable file blocks setup. The memory index is revalidated when the term list changes. Never commit the list, model files, exported boards or encrypted handoff bundles.
+
+Local does not automatically mean private. A connected assistant can send hook summaries and requested MCP responses to its provider. The hook uses task notes, the latest question or an edit path. It does not ingest chat transcripts. The notes and dashboard are readable by anyone with access to the same local account. Review each project before enabling integrations. `sync export` includes the selected notes and their related evidence, even where that evidence contains older facts. Read the originals before applying.
+
 - Inspect public identity, copyright, licenses and the right to publish each asset.
 - Check diagrams, screenshots, private hostnames, client names, business examples, shell histories, local paths and generated output.
 - Check other branches, tags, release attachments and external storage separately. Only the selected history is scanned.

@@ -16,6 +16,12 @@ Pick one recurring problem and adopt the smallest useful piece.
 | A passing check is reused on new code | Track task and base IDs together | [Gate](../workkit/jobs.py) | [Receipt tests](../tests/test_jobs.py) |
 | Private material remains in history | Inspect Git objects and commit metadata | [Scanner](../workkit/privacy.py) · [CLI helper](../scripts/audit_public.py) | [History tests](../tests/test_privacy.py) |
 | A mixed-language team shares scripts | Translate human text and keep JSON keys stable | [CLI](../workkit/cli.py) · [Messages](../workkit/language.py) | [Language tests](../tests/test_languages.py) |
+| Client setups diverge | Plan project-local skills, hooks and stdio registrations together | [Installer](../workkit/connect.py) | [Conflict and retry tests](../tests/test_connect.py) |
+| Another agent cannot see task evidence | Offer six read-only tools and four client events | [MCP](../workkit/mcp.py) · [Events](../workkit/context.py) | [Hook tests](../tests/test_hooks.py) |
+| Different wording misses an old incident | Combine lexical hits, path matches and optional embeddings | [Recall](../workkit/recall.py) | [Ranking and review tests](../tests/test_recall.py) |
+| A task needs a different model | Route to an operator-configured program with explicit execution | [Dispatcher](../workkit/dispatch.py) | [Dispatch tests](../tests/test_operations.py) |
+| A new clone needs selected knowledge | Encrypt a reviewed subset and check for conflicts on import | [Transfer](../workkit/transfer.py) | [Transfer tests](../tests/test_operations.py) |
+| Open tasks and stale notes are hard to track | Generate a local HTML snapshot with no scripts | [Board](../workkit/board.py) | [Board tests](../tests/test_board.py) |
 
 ## When to save something
 

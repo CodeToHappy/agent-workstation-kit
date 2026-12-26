@@ -61,6 +61,41 @@ workkit memory reindex
 
 IDs use letters, numbers, hyphens and underscores. Choose a fresh ID for revisions. Search returns at most 5 results by default and accepts 1–50. Use [the layer guide](modules.md) to categorize notes.
 
+## Connect clients and recover a task
+
+```sh
+workkit connect
+workkit connect --apply
+workkit doctor
+workkit task resume fruit
+workkit task checkpoint fruit
+workkit context "negative counts" --file basket.py
+workkit board
+```
+
+Use `connect` in the main checkout. Review its planned list before applying. In the matching task worktree the task ID is optional for `resume` and `checkpoint`. A checkpoint is derived from the ledger, never the conversation. `resume` rechecks the Git state. The board is a static HTML file inside `.git/workkit/` and can contain private summaries. Regenerate it to refresh.
+
+Use `workkit dispatch "Fix a typo" docs/guide.md` to inspect which program would run. Only `--run` executes it. See [client integration](extension.md) for hooks, read-only MCP, runner setup, optional ONNX retrieval and encrypted transfer.
+
+## Maintain the knowledge you trust
+
+```sh
+workkit memory store pear "Negative pears" "Missed second input" --layer M4 --touches basket.py
+workkit memory store apple "Negative apples" "Missed first input" --layer M4 --touches basket.py
+workkit memory review
+workkit memory promote count-check "Check every input" --incidents pear,apple --exclude tests/test_basket.py
+```
+
+Inspect the proposed scope and evidence. To accept, repeat the last command with `--apply PLAN`, substituting its returned `plan`. The candidate requires two distinct active M4 notes with a common path. Matching a negative example stops the proposal. The reviewed M2 note keeps evidence links. It does not modify application code. The demonstration passes its own plan only inside a disposable fixture.
+
+```sh
+workkit memory search --file basket.py
+workkit memory feedback count-check helpful
+workkit memory correct count-check count-check-v2 "Validate both inputs before computing the total"
+```
+
+The correction is a preview. Check the whole replacement text, especially if the old body was long. Repeat with its fresh `--apply PLAN` to create a new M1, M2 or M3 version. Unchanged IDs cannot be overwritten. If a note depends on the old version via `--depends-on` it will be flagged. Use `--stale-after YYYY-MM-DD` for a review deadline and `--verified-at YYYY-MM-DD` for the last actual verification. Use UTC dates. `feedback` accepts `helpful` or `unhelpful`. Votes affect ranking only and live in the disposable search index.
+
 ## Audit and exit status
 
 ```sh
@@ -73,7 +108,7 @@ The audit also works before initialization. A history scan needs a full clone wi
 | Exit | Meaning |
 | --- | --- |
 | 0 | Command completed. Inspect `route.blocked` before taking action. |
-| 1 | Check failed, gate blocked or audit found a risk. |
+| 1 | A check, gate, health check or privacy audit did not pass. |
 | 2 | Invalid arguments, unavailable project or operation could not complete. |
 
 For terminal-only usage and CI, see [Testing](testing.md).

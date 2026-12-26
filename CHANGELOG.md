@@ -4,6 +4,15 @@
 
 [Home](README.md) · [Test the current version](docs/testing.md)
 
+## 0.2.0
+
+- Set up project-local agent skills, six read-only MCP tools and optional session hooks with `connect`.
+- Restore task evidence on session start and derive checkpoints before compaction.
+- Combine lexical search with path hints, explicit feedback and optional local ONNX embeddings.
+- Review dated knowledge, preview corrections and convert repeated incidents into scoped rules.
+- Add opt-in model dispatch, encrypted cross-device note transfer, a project doctor and a local HTML board.
+- Run the cross-agent walkthrough with `python scripts/relay.py`.
+
 ## 0.1.0
 
 - Generate reviewed guides for five clients from one project policy.

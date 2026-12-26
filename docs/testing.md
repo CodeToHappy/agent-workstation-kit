@@ -10,11 +10,15 @@ Run these commands from a complete clone with Git and Python 3.11+ built with SQ
 python -B -X utf8 -m unittest discover -s tests -t .
 python -B -X utf8 scripts/demo.py --lang en
 python -B -X utf8 scripts/demo.py --lang zh-CN
+python -B -X utf8 scripts/relay.py --lang en
+python -B -X utf8 scripts/relay.py --lang zh-CN
 python -B -X utf8 scripts/audit_public.py --history
 git diff --check
 ```
 
 The suite creates temporary repositories and sets an example identity inside them. The link test uses a mock on systems that cannot create symbolic links. The publication audit reads the real checkout, including author metadata. Use a public no-reply address or an example address for synthetic commits.
+
+The relay exercise simulates the client events in a temporary checkout and queries a real local MCP subprocess. It does not sign into any editor. Install the sync extra for encrypted transfer tests. CI includes this dependency. The portable semantic test uses a deterministic encoder. To exercise a real model, configure it as described in [Extensions](extension.md) and check `workkit doctor` before searching.
 
 ## Read the signals
 

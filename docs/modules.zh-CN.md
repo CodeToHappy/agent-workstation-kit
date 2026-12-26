@@ -16,6 +16,12 @@
 | 新代码沿用了旧测试结果 | 同时记录任务和基线两个提交号 | [合并检查](../workkit/jobs.py) | [测试凭证验证](../tests/test_jobs.py) |
 | 删除文件后仍可能泄露 | 检查 Git 对象和提交信息 | [扫描器](../workkit/privacy.py) · [独立脚本](../scripts/audit_public.py) | [历史扫描测试](../tests/test_privacy.py) |
 | 中英文团队共用脚本 | 翻译人读的文字，保留 JSON 键名 | [命令行](../workkit/cli.py) · [中文消息](../workkit/language.py) | [语言测试](../tests/test_languages.py) |
+| 各客户端的工具配置不一致 | 统一预览技能、钩子和本地 MCP 注册文件 | [接入模块](../workkit/connect.py) | [冲突和重复写入](../tests/test_connect.py) |
+| 新助手看不到任务证据 | 通过六个只读工具和四类客户端事件共享本地状态 | [MCP](../workkit/mcp.py) · [事件处理](../workkit/context.py) | [钩子测试](../tests/test_hooks.py) |
+| 换一种说法就搜不到故障 | 结合关键词、文件关联和可选向量检索 | [召回逻辑](../workkit/recall.py) | [排序与复核](../tests/test_recall.py) |
+| 不同任务要用不同模型 | 显式执行时按级别选择操作者配置的本机程序 | [派发模块](../workkit/dispatch.py) | [派发测试](../tests/test_operations.py) |
+| 新机器只需要部分资料 | 加密传输已审核的子集，导入时拒绝冲突 | [交接文件](../workkit/transfer.py) | [传输测试](../tests/test_operations.py) |
+| 多个任务和过期笔记难以跟进 | 生成不含脚本的本地 HTML 快照 | [看板](../workkit/board.py) | [看板测试](../tests/test_board.py) |
 
 ## 哪些信息值得保存
 

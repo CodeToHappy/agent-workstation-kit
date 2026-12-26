@@ -10,6 +10,26 @@
 
 Read across each row from input to command group to result. The bottom band lists the files that stay on this machine. The [Orchard replay](../assets/orchard.gif) shows the handoff and the checks in action.
 
+## From a new session to the right context
+
+```mermaid
+flowchart LR
+    A["Agent client"] --> B["Hook event"]
+    A --> C["Read-only MCP"]
+    B --> D["Worktree → task ID"]
+    C --> D
+    B --> E["Question or file path"]
+    C --> E
+    D --> F["Latest notes + live Git gate"]
+    E --> G["FTS5 + file patterns + optional ONNX"]
+    G --> H["Resolve replacements and flag stale dependencies"]
+    H --> I["Bounded context"]
+    F --> I
+    I --> A
+```
+
+The event adapter and the stdio server operate on a trusted checkout. A task worktree resolves to the shared Git directory. At the main checkout, name a task explicitly. The board and checkpoints are derived views. Task state is read again on resume so a stale snapshot cannot validate a newer commit. See [integration details](extension.md).
+
 ## One policy, several clients
 
 Commit `workkit.toml` after reviewing its rules. `guides` reads the policy from the main checkout. It previews a list of files. With `--apply` it appends or refreshes a marked section in each file. The marker holds a digest of the generated text, normalized across LF and CRLF. A manual change inside the section stops the plan before writing. A later write failure can leave earlier targets updated. Inspect the diff before committing.
@@ -39,6 +59,8 @@ The primary checkout supplies the base branch. A sibling directory holds the new
 | `.git/workkit/state.sqlite` | Tasks, notes, checks and review IDs | Local to this clone |
 | `.git/workkit/memory/*.md` | Human-readable decisions | Local, back up separately |
 | `.git/workkit/memory/index.sqlite` | Search cache | Rebuild with `memory reindex` |
+| `.git/workkit/checkpoints/ID.md` | Pre-compaction summary | Regenerated unless manually edited |
+| `.git/workkit/board.html` | Private status snapshot | Refresh with `workkit board` |
 
 ## Following a decision
 

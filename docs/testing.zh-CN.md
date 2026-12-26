@@ -10,11 +10,15 @@
 python -B -X utf8 -m unittest discover -s tests -t .
 python -B -X utf8 scripts/demo.py --lang en
 python -B -X utf8 scripts/demo.py --lang zh-CN
+python -B -X utf8 scripts/relay.py --lang en
+python -B -X utf8 scripts/relay.py --lang zh-CN
 python -B -X utf8 scripts/audit_public.py --history
 git diff --check
 ```
 
 测试会创建临时仓库，并在其中设置虚构的提交身份。在不允许创建符号链接的系统中，链接测试会模拟相关判断。发布检查会读取真实仓库的历史和作者信息。演示提交请使用公开的匿名邮箱或示例地址。
+
+接手演示在临时项目中模拟客户端事件，调用真实的本地 MCP 子进程，不登录任何编辑器。测试加密交接前请安装 sync 可选依赖，持续集成会安装它。通用语义测试使用固定输出的测试编码器。要运行真实模型，请按[接入说明](extension.zh-CN.md)配置，并先用 `workkit doctor` 检查。
 
 ## 判断结果
 
