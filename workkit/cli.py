@@ -1,73 +1,166 @@
-"""Small CLI. Commands return JSON for scripts and readable text for people."""
+"""Local entry point with a stable JSON contract and bilingual help."""
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import subprocess
+import sqlite3
 import sys
 from pathlib import Path
 
-from .jobs import check, close, gate, handoff, list_tasks, note, start, stats
+from . import jobs
+from .language import REASONS, message
 from .memory import Memory
-from .project import KitError, Workspace, project_guides, route
 from .privacy import audit
+from .project import KitError, Workspace, project_guides, route
 
 
-def _ws(path):
-    return Workspace(path or Path.cwd())
+def _parser(lang):
+    def t(en, zh):
+        return zh if lang == "zh-CN" else en
+
+    def command(group, name, en, zh):
+        return group.add_parser(name, help=t(en, zh), description=t(en, zh))
+
+    class Parser(argparse.ArgumentParser):
+        def format_help(self):
+            text = super().format_help()
+            if lang == "zh-CN":
+                for old, new in [("usage:", "用法"), ("options:", "选项"),
+                                 ("positional arguments:", "位置参数"),
+                                 ("show this help message and exit", "显示帮助并退出")]:
+                    text = text.replace(old, new)
+            return text
+
+    parser = Parser(
+        prog="workkit", description=t("Local workspace for coding agents.", "管理编程助手的本地工作区和任务。"))
+    parser.add_argument("--lang", choices=("en", "zh-CN"), default=lang,
+                        help=t("Interface language (WORKKIT_LANG)", "界面语言，默认读取 WORKKIT_LANG"))
+    parser.add_argument("--path", default=".", help=t("Project checkout", "项目工作目录"))
+    subs = parser.add_subparsers(dest="command", required=True, title=t("Commands", "命令"))
+    command(subs, "init", "Create local settings and private state.", "创建项目配置和本地状态库。")
+    guide = command(subs, "guides", "Preview client guidance.", "预览客户端说明文件。")
+    guide.add_argument("--apply", action="store_true", help=t("Write reviewed changes", "写入已核对的变更"))
+    r = command(subs, "route", "Suggest a capability tier.", "按任务和路径建议处理级别。")
+    r.add_argument("prompt", help=t("Task description", "任务说明"))
+    r.add_argument("paths", nargs="*", help=t("Relative paths", "相对路径"))
+    group = command(subs, "task", "Manage isolated worktrees.", "管理任务和独立工作树。")
+    tasks = group.add_subparsers(dest="action", required=True, title=t("Actions", "操作"))
+    ls = command(tasks, "list", "List active tasks.", "列出进行中的任务。")
+    ls.add_argument("--all", action="store_true", help=t("Include archives", "包含已归档任务"))
+    command(tasks, "stats", "Count tasks and checks.", "统计任务和检查次数。")
+
+    def task(name, en, zh):
+        p = command(tasks, name, en, zh)
+        p.add_argument("id", help=t("Task ID", "任务标识"))
+        return p
+
+    new = task("start", "Branch from the primary checkout.", "从主工作目录当前分支创建工作树。")
+    new.add_argument("title", help=t("Short title", "简短标题"))
+    new.add_argument("--owner", default="operator", help=t("Public alias", "公开昵称"))
+    task("inspect", "Inspect commits and status.", "查看提交和状态。")
+    task("handoff", "Read the latest notes.", "读取最近的交接记录。")
+    task("gate", "Check readiness to merge.", "检查合并条件。")
+    close = task("close", "Archive a task.", "归档任务。")
+    close.add_argument("--remove", action="store_true", help=t("Remove clean merged checkout", "移除已合并的干净工作树"))
+    n = task("note", "Save a short local note.", "保存一条本地记录。")
+    n.add_argument("kind", choices=jobs.KINDS, help=t("Note type", "事实、决策、排除项、下一步或证据"))
+    n.add_argument("body", help=t("Note text", "记录正文"))
+    c = task("check", "Run a trusted local check.", "在工作树运行可信的本地检查。")
+    c.add_argument("argv", nargs=argparse.REMAINDER, help=t("Executable and arguments", "程序名和参数"))
+    a = task("approve", "Record a local review.", "记录对当前提交的人工复核。")
+    a.add_argument("oid", help=t("Full reviewed commit ID", "已复核的完整提交号"))
+
+    group = command(subs, "memory", "Read or save project memory.", "查询或保存项目记忆。")
+    mem = group.add_subparsers(dest="action", required=True, title=t("Actions", "操作"))
+    q = command(mem, "search", "Look up notes.", "检索记忆。")
+    q.add_argument("query", help=t("Search text or slug", "关键词或记忆标识"))
+    q.add_argument("--limit", type=int, default=5, help=t("Maximum results", "最多返回条数"))
+    q.add_argument("--history", action="store_true", help=t("Include retired notes", "包含已被替代的记忆"))
+    g = command(mem, "get", "Read one original note.", "查看一条记忆的原文。")
+    g.add_argument("slug", help=t("Note ID", "记忆标识"))
+    s = command(mem, "store", "Create a note.", "新建记忆。")
+    s.add_argument("slug", help=t("Note ID", "记忆标识"))
+    s.add_argument("description", help=t("Summary", "摘要"))
+    s.add_argument("body", help=t("Body", "正文"))
+    s.add_argument("--layer", default="M5", choices=["M1", "M2", "M3", "M4", "M5"])
+    s.add_argument("--supersedes", default="", help=t("Retired IDs, comma separated", "被替代的旧标识，用逗号分隔"))
+    command(mem, "reindex", "Rebuild the search index.", "重建搜索索引。")
+    aud = command(subs, "audit", "Inspect tracked material.", "检查已跟踪的文件和提交信息。")
+    mode = aud.add_mutually_exclusive_group()
+    mode.add_argument("--history", action="store_true", help=t("All ancestors of HEAD", "当前提交及所有祖先"))
+    mode.add_argument("--staged", action="store_true", help=t("Entire Git index", "整个 Git 暂存区"))
+    return parser
+
+
+def _run(args):
+    if args.command == "init":
+        return {"root": str(Workspace.init(args.path, args.lang).root)}
+    if args.command == "audit":
+        return audit(Path(args.path), history=args.history, staged=args.staged)
+    ws = Workspace(args.path)
+    if args.command == "guides":
+        return project_guides(ws, args.apply)
+    if args.command == "route":
+        result = route(ws, args.prompt, args.paths)
+        if args.lang == "zh-CN":
+            result["reason"] = REASONS[result["reason"]]
+        return result
+    if args.command == "memory":
+        memory = Memory(ws.state / "memory")
+        if args.action == "search":
+            return memory.search(args.query, args.limit, args.history)
+        if args.action == "get":
+            return memory.read(args.slug)
+        if args.action == "reindex":
+            return {"indexed": memory.reindex()}
+        return memory.store(args.slug, args.description, args.body, layer=args.layer, supersedes=args.supersedes)
+    if args.action == "list":
+        return jobs.list_tasks(ws, args.all)
+    if args.action == "stats":
+        return jobs.stats(ws)
+    if args.action == "start":
+        return jobs.start(ws, args.id, args.title, args.owner)
+    if args.action == "note":
+        return jobs.note(ws, args.id, args.kind, args.body)
+    if args.action == "handoff":
+        return jobs.handoff(ws, args.id, args.lang)
+    if args.action == "check":
+        return jobs.check(ws, args.id, args.argv)
+    if args.action == "approve":
+        return jobs.approve(ws, args.id, args.oid)
+    if args.action == "close":
+        return jobs.close(ws, args.id, remove=args.remove)
+    if args.action == "gate":
+        return jobs.gate(ws, args.id)
+    return jobs.inspect(ws, args.id)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="workkit")
-    parser.add_argument("--path", default=".", help="project checkout, default is current directory")
-    subs = parser.add_subparsers(dest="command", required=True)
-    subs.add_parser("init")
-    guide = subs.add_parser("guides"); guide.add_argument("--apply", action="store_true")
-    r = subs.add_parser("route"); r.add_argument("prompt"); r.add_argument("paths", nargs="*")
-    task = subs.add_parser("task")
-    task_sub = task.add_subparsers(dest="action", required=True)
-    for action in ("list",):
-        task_sub.add_parser(action)
-    new = task_sub.add_parser("start"); new.add_argument("id"); new.add_argument("title"); new.add_argument("--owner", default=os.getenv("USER") or "operator")
-    for action in ("inspect","handoff","gate","close"):
-        p = task_sub.add_parser(action); p.add_argument("id"); p.add_argument("--remove", action="store_true")
-    n = task_sub.add_parser("note"); n.add_argument("id"); n.add_argument("kind"); n.add_argument("body")
-    task_sub.add_parser("stats")
-    c = task_sub.add_parser("check"); c.add_argument("id"); c.add_argument("command", nargs=argparse.REMAINDER)
-    mem = subs.add_parser("memory")
-    mem_sub = mem.add_subparsers(dest="action", required=True)
-    q = mem_sub.add_parser("search"); q.add_argument("query"); q.add_argument("--limit", type=int, default=5); q.add_argument("--history", action="store_true")
-    g = mem_sub.add_parser("get"); g.add_argument("slug")
-    s = mem_sub.add_parser("store"); s.add_argument("slug"); s.add_argument("description"); s.add_argument("body"); s.add_argument("--layer", default="M5"); s.add_argument("--supersedes", default="")
-    aud = subs.add_parser("audit"); aud.add_argument("--history", action="store_true"); aud.add_argument("--staged", action="store_true")
-    args = parser.parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    default = "zh-CN" if os.getenv("WORKKIT_LANG") == "zh-CN" else "en"
+    # Stop at the first subcommand so flags belonging to a child program stay intact.
+    prefix = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    prefix.add_argument("--lang", default=default)
+    prefix.add_argument("--path")
+    prefix.add_argument("rest", nargs=argparse.REMAINDER)
+    language, _ = prefix.parse_known_args(argv)
+    args = _parser(language.lang).parse_args(argv)
     try:
-        if args.command == "init":
-            print(json.dumps({"root": str(Workspace.init(args.path).root)})); return 0
-        ws = _ws(args.path)
-        if args.command == "guides": result = project_guides(ws, args.apply)
-        elif args.command == "route": result = route(ws, args.prompt, args.paths)
-        elif args.command == "audit": result = audit(ws.root, history=args.history, staged=args.staged)
-        elif args.command == "memory":
-            memory = Memory(ws.state / "memory")
-            result = (memory.search(args.query, args.limit, args.history) if args.action == "search"
-                      else memory.read(args.slug) if args.action == "get"
-                      else memory.store(args.slug, args.description, args.body, layer=args.layer, supersedes=args.supersedes))
-        else:
-            if args.action == "list": result = list_tasks(ws)
-            elif args.action == "start": result = start(ws, args.id, args.title, args.owner)
-            elif args.action == "inspect": result = inspect(ws, args.id)
-            elif args.action == "note": result = note(ws, args.id, args.kind, args.body)
-            elif args.action == "handoff": result = handoff(ws, args.id)
-            elif args.action == "gate": result = gate(ws, args.id)
-            elif args.action == "close": result = close(ws, args.id, remove=args.remove)
-            elif args.action == "check": result = check(ws, args.id, args.command)
-            elif args.action == "stats": result = stats(ws)
-            print(json.dumps(result, ensure_ascii=False, indent=2)); return 0
-        print(json.dumps(result, ensure_ascii=False, indent=2)); return 0
-    except KitError as exc:
-        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr); return 2
+        result = _run(args)
+    except (KitError, OSError, sqlite3.Error, UnicodeError) as exc:
+        error = str(exc) if isinstance(exc, KitError) else "Check file permissions, UTF-8 and SQLite FTS5 support."
+        print(json.dumps({"error": message(error, args.lang)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.command == "audit" and not result["ok"]:
+        return 1
+    if args.command == "task":
+        if args.action == "gate" and not result["ready"]:
+            return 1
+        if args.action == "check" and not result["accepted"]:
+            return 1
+    return 0
 
 
 if __name__ == "__main__":

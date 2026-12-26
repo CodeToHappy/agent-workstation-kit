@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -13,6 +14,8 @@ import tomllib
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .language import INSTRUCTIONS_ZH
 
 DATA = Path(__file__).parent / "data"
 TARGETS = {
@@ -134,11 +137,16 @@ class Workspace:
             raise KitError("Invalid policy, routing, instructions or targets in workkit.toml.")
 
     @classmethod
-    def init(cls, path):
+    def init(cls, path, lang="en"):
         root = repository(path)
         config = confined(root, "workkit.toml")
         if not config.exists():
-            replace_file(config, (DATA / "workkit.toml").read_bytes())
+            template = (DATA / "workkit.toml").read_text(encoding="utf-8")
+            if lang == "zh-CN":
+                default = tomllib.loads(template)
+                for en, zh in zip(default["instructions"], INSTRUCTIONS_ZH, strict=True):
+                    template = template.replace(json.dumps(en), json.dumps(zh, ensure_ascii=False))
+            replace_file(config, template.encode("utf-8"))
         state = confined(root, ".git/workkit")
         state.mkdir(mode=0o700, exist_ok=True)
         ws = cls(root)

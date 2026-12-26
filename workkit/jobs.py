@@ -6,6 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from .language import LABELS
 from .privacy import audit, clean_text
 from .project import KitError, confined, git, git_call, identity, now, policy_matches, repository
 
@@ -72,22 +73,26 @@ def note(ws, task, kind, body):
     return {"task": item["id"], "recorded": kind}
 
 
-def handoff(ws, task):
+def handoff(ws, task, lang="en"):
     """Emit the last two entries per category, never a transcript or test log."""
     with ws.db(read=True) as db:
         item = _row(db, task, active=False)
         key = item["id"]
-        lines = [f"# {key} · {item['title']}", f"Owner {item['owner']} · Base {item['base']}"]
+        def label(text):
+            return LABELS.get(text, text) if lang == "zh-CN" else text
+
+        lines = [f"# {key} · {item['title']}", f"{label('Owner')} {item['owner']} · {label('Base')} {item['base']}"]
         for kind in KINDS:
             rows = db.execute("SELECT body FROM notes WHERE task=? AND kind=? ORDER BY id DESC LIMIT 2",
                               (key, kind)).fetchall()
             if rows:
-                lines.extend(["", "## " + kind.title()] + ["- " + r[0] for r in reversed(rows)])
+                lines.extend(["", "## " + label(kind.title())] + ["- " + r[0] for r in reversed(rows)])
         run = db.execute("SELECT oid,accepted FROM runs WHERE task=? ORDER BY id DESC LIMIT 1", (key,)).fetchone()
         if run:
-            lines += ["", "Last check " + run["oid"][:12] + (" passed" if run["accepted"] else " failed")]
+            verdict = label("passed" if run["accepted"] else "failed")
+            lines += ["", f"{label('Last check')} {run['oid'][:12]} {verdict}"]
         if item["closed"]:
-            lines.append("Archived " + item["closed"])
+            lines.append(label("Archived") + " " + item["closed"])
     return "\n".join(lines)
 
 
