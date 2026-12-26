@@ -2,6 +2,7 @@
 import json
 import tomllib
 
+from .privacy import categories
 from .project import DATA, KitError, confined, guide_changes, replace_file
 
 CLIENTS = {
@@ -17,9 +18,13 @@ ENTRY = {"command": "workkit", "args": ["mcp"]}
 
 def _config(name, before, *, hooks=False):
     source = before.decode("utf-8-sig") if before else ""
+    if categories(source):
+        raise KitError("Move sensitive settings out of project files before connecting.")
     try:
         if name == "codex" and not hooks:
             servers = tomllib.loads(source).get("mcp_servers", {})
+            if not isinstance(servers, dict):
+                raise TypeError
             if "workkit" in servers:
                 if servers["workkit"] != ENTRY:
                     raise KitError("Existing Workkit MCP settings differ. Review the project config.")

@@ -1,7 +1,9 @@
 """Conservative checks on committed blobs. Report categories, never matching values."""
 import ipaddress
+import os
 import re
-from pathlib import PurePosixPath
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
 
 from .project import KitError, git, git_call
 
@@ -22,6 +24,26 @@ FILE_NAMES = {".env", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "cr
 EXTENSIONS = {".key", ".pem", ".pfx", ".p12", ".sqlite", ".sqlite3", ".log", ".bak", ".dump", ".wk"}
 
 
+@lru_cache(maxsize=1)
+def _read_terms(path, stamp, size):
+    return tuple(line.strip().casefold() for line in path.read_text(encoding="utf-8-sig").splitlines()
+                 if line.strip())
+
+
+def private_terms():
+    configured = os.getenv("WORKKIT_PRIVATE_TERMS")
+    if not configured:
+        return ()
+    path = Path(configured)
+    try:
+        info = path.stat()
+        if not path.is_absolute() or not path.is_file() or info.st_size > LIMIT:
+            raise ValueError
+        return _read_terms(path, info.st_mtime_ns, info.st_size)
+    except (OSError, ValueError) as exc:
+        raise KitError("Check the local WORKKIT_PRIVATE_TERMS file.") from exc
+
+
 def categories(text, terms=()):
     flags = set()
     if CREDENTIAL.search(text):
@@ -38,6 +60,7 @@ def categories(text, terms=()):
                 flags.add("private-address")
         except ValueError:
             pass
+    terms = (*terms, *private_terms())
     if terms:
         lower = text.casefold()
         if any(t.casefold() in lower for t in terms if t):

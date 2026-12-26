@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import recall
-from .privacy import categories, clean_text
+from .privacy import categories, clean_text, private_terms
 from .project import KitError, confined, identity, linked, now
 
 MAX_BODY = 300_000
@@ -33,9 +33,11 @@ def _references(value):
 
 def _parse(path, raw):
     slug = path.stem
-    if _slug(slug) != slug:
+    if _slug(slug) != slug or categories(slug):
         raise KitError("Memory filenames must be lowercase identifiers.")
     text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+    if categories(text):
+        raise KitError("Review sensitive content in local memory.")
     fields = {}
     if text.startswith("---\n"):
         front, end, text = text[4:].partition("\n---\n")
@@ -46,7 +48,7 @@ def _parse(path, raw):
             if sep:
                 fields[key.strip()] = value.strip().strip("[]\"'")
     text = text.strip()
-    if not text or len(text) > MAX_BODY or categories(text):
+    if not text or len(text) > MAX_BODY:
         raise KitError("Empty, oversized or potentially sensitive memory.")
     layer = fields.get("layer", "M5")
     if layer not in LAYERS or fields.get("status", "active") not in {"active", "superseded", "archived"}:
@@ -64,7 +66,8 @@ def _parse(path, raw):
 
 def _index(db, root, force):
     files = []
-    fingerprint = hashlib.sha256(("kit:v3:" + now()[:10]).encode())
+    fingerprint = hashlib.sha256(("kit:v4:" + now()[:10]).encode())
+    fingerprint.update(json.dumps(private_terms()).encode())
     for path in sorted(root.glob("*.md")):
         if linked(path) or not path.is_file() or path.stat().st_size > MAX_BODY * 4 + 4096:
             raise KitError("Unsupported memory file.")

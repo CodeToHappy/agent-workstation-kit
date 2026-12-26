@@ -85,7 +85,7 @@ def resume(ws, cwd, task="", lang="en"):
         state = jobs.inspect(ws, match[0]["id"])
     current = jobs.gate(ws, state["id"])
     notes = jobs.handoff(ws, state["id"], lang)
-    if categories(notes):
+    if categories(notes) or categories(str(current.get("review", []))):
         raise KitError("Review private task content before resuming.")
     return {**current, "base": state["base"], "branch": "kit/" + state["id"], "handoff": notes}
 
@@ -150,7 +150,7 @@ def process_hook(ws, data, lang="en"):
     cwd = Path(data.get("cwd") or ws.root).resolve()
     if event == "PreToolUse":
         tool = data.get("tool_name")
-        if tool not in EDITORS:
+        if not isinstance(tool, str) or tool not in EDITORS:
             return {}
         try:
             root = Path(git(cwd, "rev-parse", "--show-toplevel")).resolve()
@@ -196,14 +196,15 @@ def handle_hook(folder, source, lang):
     from .project import Workspace
     data = {}
     try:
-        raw = source.readline(MAX_INPUT + 1)
+        raw = source.read(MAX_INPUT + 1)
         if len(raw) > MAX_INPUT:
             raise KitError("Oversized hook input.")
         data = json.loads(raw)
         if not isinstance(data, dict):
             return {}
         return process_hook(Workspace(folder), data, lang)
-    except (KitError, ValueError, TypeError, OSError, AttributeError, sqlite3.Error):
-        if data.get("hook_event_name") == "PreToolUse" and data.get("tool_name") in EDITORS:
+    except (KitError, ValueError, TypeError, OSError, AttributeError, RecursionError, sqlite3.Error):
+        if (isinstance(data, dict) and data.get("hook_event_name") == "PreToolUse"
+                and isinstance(data.get("tool_name"), str) and data["tool_name"] in EDITORS):
             return _output("PreToolUse", "Workkit could not verify the edit.", True)
         return {}

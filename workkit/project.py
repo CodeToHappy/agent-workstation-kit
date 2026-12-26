@@ -135,6 +135,12 @@ class Workspace:
             raise KitError("Invalid workkit.toml. Check the TOML syntax and UTF-8 encoding.") from exc
         if not _valid_config(self.config):
             raise KitError("Invalid policy, routing, instructions or targets in workkit.toml.")
+        # Validate the parsed values too: quoted TOML escapes may hide sensitive strings.
+        from .privacy import categories
+        for values in (self.config["instructions"], self.config["routing"].values(),
+                       self.config["policy"]["deny"], self.config["policy"]["review"]):
+            if any(categories(s) for s in values if isinstance(s, str)):
+                raise KitError("Potentially sensitive content. Remove identifiers, credentials and local paths.")
 
     @classmethod
     def init(cls, path, lang="en"):
