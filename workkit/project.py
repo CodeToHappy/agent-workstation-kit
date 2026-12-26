@@ -194,7 +194,7 @@ def _project(original, rules, target):
     return (text[:first] + block + text[last + len(END):]).encode()
 
 
-def project_guides(ws, apply=False):
+def guide_changes(ws):
     plan = {}
     for name in ws.config["targets"]:
         rel = TARGETS[name]
@@ -203,6 +203,11 @@ def project_guides(ws, apply=False):
         after = _project(before, ws.config["instructions"], name)
         if before != after:
             plan[rel] = (before, after)
+    return plan
+
+
+def project_guides(ws, apply=False):
+    plan = guide_changes(ws)
     if apply:
         for rel, (before, after) in plan.items():
             replace_file(confined(ws.root, rel), after, before)

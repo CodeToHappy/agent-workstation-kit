@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 from . import jobs
+from .connect import install
+from .context import checkpoint, context, handle_hook, resume
 from .language import REASONS, message
 from .memory import Memory
 from .privacy import audit
@@ -39,6 +41,13 @@ def _parser(lang):
     parser.add_argument("--path", default=".", help=t("Project checkout", "项目工作目录"))
     subs = parser.add_subparsers(dest="command", required=True, title=t("Commands", "命令"))
     command(subs, "init", "Create local settings and private state.", "创建项目配置和本地状态库。")
+    connect = command(subs, "connect", "Preview project guides, skills, hooks and MCP.", "预览项目规则、技能、钩子和 MCP。")
+    connect.add_argument("--apply", action="store_true", help=t("Install locally", "写入项目文件"))
+    command(subs, "hook", "Handle a client event on stdin.", "从标准输入读取客户端事件。")
+    command(subs, "mcp", "Serve read-only tools on stdio.", "通过标准输入输出提供只读工具。")
+    hints = command(subs, "context", "Recall relevant rules and incidents.", "召回相关规则和故障案例。")
+    hints.add_argument("prompt", nargs="?", default="")
+    hints.add_argument("--file", default="")
     guide = command(subs, "guides", "Preview client guidance.", "预览客户端说明文件。")
     guide.add_argument("--apply", action="store_true", help=t("Write reviewed changes", "写入已核对的变更"))
     r = command(subs, "route", "Suggest a capability tier.", "按任务和路径建议处理级别。")
@@ -60,6 +69,10 @@ def _parser(lang):
     new.add_argument("--owner", default="operator", help=t("Public alias", "公开昵称"))
     task("inspect", "Inspect commits and status.", "查看提交和状态。")
     task("handoff", "Read the latest notes.", "读取最近的交接记录。")
+    for name, en, zh in (("resume", "Resume an active task.", "恢复任务和当前验证状态。"),
+                         ("checkpoint", "Save a local summary.", "保存本地阶段摘要。")):
+        action = command(tasks, name, en, zh)
+        action.add_argument("id", nargs="?", default="")
     task("gate", "Check readiness to merge.", "检查合并条件。")
     close = task("close", "Archive a task.", "归档任务。")
     close.add_argument("--remove", action="store_true", help=t("Remove clean merged checkout", "移除已合并的干净工作树"))
@@ -113,6 +126,10 @@ def _run(args):
     if args.command == "audit":
         return audit(Path(args.path), history=args.history, staged=args.staged)
     ws = Workspace(args.path)
+    if args.command == "connect":
+        return install(ws, apply=args.apply)
+    if args.command == "context":
+        return context(ws, args.prompt, args.file)
     if args.command == "guides":
         return project_guides(ws, args.apply)
     if args.command == "route":
@@ -147,6 +164,11 @@ def _run(args):
         return jobs.note(ws, args.id, args.kind, args.body)
     if args.action == "handoff":
         return jobs.handoff(ws, args.id, args.lang)
+    if args.action in ("resume", "checkpoint"):
+        state = resume(ws, args.path, args.id, args.lang)
+        if not state:
+            raise KitError("Select an active task ID or run from its checkout.")
+        return checkpoint(ws, state) if args.action == "checkpoint" else state
     if args.action == "check":
         return jobs.check(ws, args.id, args.argv)
     if args.action == "approve":
@@ -168,7 +190,17 @@ def main(argv=None):
     prefix.add_argument("rest", nargs=argparse.REMAINDER)
     language, _ = prefix.parse_known_args(argv)
     args = _parser(language.lang).parse_args(argv)
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
     try:
+        if args.command == "mcp":
+            from .mcp import serve
+            serve(Workspace(args.path), args.path, sys.stdin, sys.stdout, args.lang)
+            return 0
+        if args.command == "hook":
+            print(json.dumps(handle_hook(args.path, sys.stdin, args.lang), ensure_ascii=False))
+            return 0
         result = _run(args)
     except (KitError, OSError, sqlite3.Error, UnicodeError) as exc:
         error = str(exc) if isinstance(exc, KitError) else "Check file permissions, UTF-8 and SQLite FTS5 support."

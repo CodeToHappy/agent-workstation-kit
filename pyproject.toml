@@ -27,7 +27,7 @@ Repository = "https://github.com/CodeToHappy/agent-workstation-kit"
 packages = ["workkit", "workkit.data"]
 
 [tool.setuptools.package-data]
-workkit = ["data/*.sql", "data/*.toml"]
+workkit = ["data/*.sql", "data/*.toml", "data/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
