@@ -12,6 +12,7 @@ htmlcov/
 !.env.example
 .workkit/
 *.sqlite*
+*.wk
 *.local.*
 out/
 .DS_Store

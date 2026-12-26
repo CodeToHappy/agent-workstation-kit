@@ -19,7 +19,7 @@ CREDENTIAL = re.compile(
 PRIVATE_MAIL = re.compile(r"\b[\w.+-]+@([a-z0-9.-]+\.[a-z]{2,})\b", re.I)
 SAFE_DOMAINS = {"users.noreply.github.com", "example.org", "example.com", "example.net"}
 FILE_NAMES = {".env", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "credentials.json"}
-EXTENSIONS = {".key", ".pem", ".pfx", ".p12", ".sqlite", ".sqlite3", ".log", ".bak", ".dump"}
+EXTENSIONS = {".key", ".pem", ".pfx", ".p12", ".sqlite", ".sqlite3", ".log", ".bak", ".dump", ".wk"}
 
 
 def categories(text, terms=()):

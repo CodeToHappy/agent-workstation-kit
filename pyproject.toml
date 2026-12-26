@@ -15,7 +15,7 @@ dependencies = []
 
 [project.optional-dependencies]
 semantic = ["numpy>=1.26", "onnxruntime>=1.17", "tokenizers>=0.15"]
-sync = ["cryptography>=43"]
+sync = ["cryptography>=44"]
 
 [project.scripts]
 workkit = "workkit.cli:main"

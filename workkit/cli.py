@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 import sqlite3
@@ -11,6 +12,7 @@ from pathlib import Path
 from . import jobs
 from .connect import install
 from .context import checkpoint, context, handle_hook, resume
+from .dispatch import dispatch
 from .language import REASONS, message
 from .memory import Memory
 from .privacy import audit
@@ -53,6 +55,20 @@ def _parser(lang):
     r = command(subs, "route", "Suggest a capability tier.", "按任务和路径建议处理级别。")
     r.add_argument("prompt", help=t("Task description", "任务说明"))
     r.add_argument("paths", nargs="*", help=t("Relative paths", "相对路径"))
+    send = command(subs, "dispatch", "Choose a trusted model runner.", "按任务分级选择本机配置的模型程序。")
+    send.add_argument("prompt", help=t("One prompt", "单条请求"))
+    send.add_argument("paths", nargs="*", help=t("Relative paths", "相对路径"))
+    send.add_argument("--run", action="store_true", help=t("Start the selected program", "执行选定的程序"))
+    sync = command(subs, "sync", "Move reviewed encrypted notes.", "选择需要加密交接的记录。")
+    modes = sync.add_subparsers(dest="action", required=True)
+    export = command(modes, "export", "Preview an encrypted handoff.", "预览需要导出的记忆和任务。")
+    export.add_argument("--note", action="append", default=[], help=t("Selected memory ID", "要导出的记忆标识"))
+    export.add_argument("--task", default="", help=t("Include this task's notes", "包含此任务的短记录"))
+    receive = command(modes, "import", "Preview a local import.", "预览导入内容。")
+    receive.add_argument("--into", default="", help=t("Existing receiving task", "接收笔记的已有任务"))
+    for mode in (export, receive):
+        mode.add_argument("file", type=Path, help=t("External .wk file", "仓库之外的 .wk 文件"))
+        mode.add_argument("--apply", metavar="PLAN", default="", help=t("Apply reviewed plan ID", "按已复核的计划标识执行"))
     group = command(subs, "task", "Manage isolated worktrees.", "管理任务和独立工作树。")
     tasks = group.add_subparsers(dest="action", required=True, title=t("Actions", "操作"))
     ls = command(tasks, "list", "List active tasks.", "列出进行中的任务。")
@@ -128,6 +144,20 @@ def _run(args):
     ws = Workspace(args.path)
     if args.command == "connect":
         return install(ws, apply=args.apply)
+    if args.command == "sync":
+        from .transfer import export_bundle, import_bundle
+        phrase = ""
+        if args.action == "import" or args.apply:
+            if not sys.stdin.isatty():
+                raise KitError("Run sync in an interactive terminal. Never put passphrases in arguments.")
+            phrase = getpass.getpass("Transfer passphrase: ")
+        if args.action == "export":
+            if args.apply and getpass.getpass("Confirm passphrase: ") != phrase:
+                raise KitError("Passphrases differ.")
+            return export_bundle(ws, args.file, args.note, args.task, phrase, apply=args.apply)
+        return import_bundle(ws, args.file, args.into, phrase, apply=args.apply)
+    if args.command == "dispatch":
+        return dispatch(ws, args.path, args.prompt, args.paths, run=args.run)
     if args.command == "context":
         return context(ws, args.prompt, args.file)
     if args.command == "guides":
