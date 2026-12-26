@@ -60,6 +60,49 @@ class RecallTests(Project):
         with self.assertRaises(KitError):
             self.mem.promote("bad", "Another", "a,a")
 
+    def test_correction_keeps_evidence_and_flags_derived_work(self):
+        self.mem.store("policy", "Fruit policy", "Maximum 2", layer="M2", touches="basket.py")
+        self.mem.store("faq", "Fruit FAQ", "Uses the current rule", layer="M3", depends_on="policy")
+        self.mem.store("case", "Wrong limit", "Observed 2", layer="M4")
+        original = (self.mem.root / "policy.md").read_bytes()
+        before = self.mem.correct("policy", "limit", "Maximum 3")
+        self.assertEqual(["faq"], before["recheck"])
+        self.assertFalse((self.mem.root / "limit.md").exists())
+        with self.assertRaises(KitError):
+            self.mem.correct("policy", "other", "Maximum 4", apply=before["plan"])
+        with self.assertRaises(KitError):
+            self.mem.correct("case", "other", "Never replace evidence")
+        self.mem.correct("policy", "limit", "Maximum 3", apply=before["plan"])
+        self.assertEqual("Maximum 3", self.mem.search("policy")[0]["body"])
+        self.assertEqual("Maximum 3", self.mem.search("", path="basket.py")[0]["body"])
+        self.assertIn("faq", self.mem.review()["needs_review"])
+        self.assertEqual(original, (self.mem.root / "policy.md").read_bytes())
+
+    def test_changed_evidence_and_negative_replay_block_promotion(self):
+        for slug in ["first", "second"]:
+            self.mem.store(slug, "Invalid basket", "Test", layer="M4", touches="src/*.py")
+        with self.assertRaises(KitError):
+            self.mem.promote("rule", "Test negatives", "first,second", exclude="src/unrelated.py")
+        args = ("rule", "Test negatives", "first,second")
+        preview = self.mem.promote(*args, exclude="tests/test.py")
+        self.assertEqual(["tests/test.py"], preview["excluded_paths"])
+        self.mem.promote(*args, exclude="tests/test.py", apply=preview["plan"])
+        self.mem.store("third", "Fixed input", "Test", layer="M4", supersedes="first")
+        self.assertIn("rule", self.mem.review()["needs_review"])
+
+    def test_prior_catalog_upgrades_without_rewriting_markdown(self):
+        import sqlite3
+        self.mem.store("legacy", "Old note", "history", layer="M2")
+        previous = (self.mem.root / "legacy.md").read_bytes()
+        db = sqlite3.connect(self.mem.index)
+        try:
+            db.executescript("DROP TABLE details; DROP TABLE feedback; DROP TABLE embeddings;"
+                             "UPDATE version SET digest='older-format';")
+        finally:
+            db.close()
+        self.assertEqual("legacy", self.mem.search("history")[0]["slug"])
+        self.assertEqual(previous, (self.mem.root / "legacy.md").read_bytes())
+
     def test_semantic_candidates_are_ranked_and_cached(self):
         class Model:
             key = "fixture"

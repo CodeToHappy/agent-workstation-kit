@@ -56,7 +56,7 @@ def warnings(docs, targets):
             issues.append("expired")
         if doc.get("verified_at") and doc["verified_at"] < doc["modified"][:10]:
             issues.append("changed after verification")
-        for dep in doc["depends_on"]:
+        for dep in dict.fromkeys(doc["depends_on"] + doc["derived_from"]):
             if dep not in docs or targets[dep] or docs[dep]["status"] != "active":
                 issues.append("missing or retired: " + dep)
             elif docs[dep]["modified"] > doc["modified"] or visit(dep, seen | {name}):

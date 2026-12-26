@@ -130,7 +130,13 @@ def _parser(lang):
     promote.add_argument("slug")
     promote.add_argument("rule")
     promote.add_argument("--incidents", required=True)
+    promote.add_argument("--exclude", default="", help=t("Negative example paths", "不应命中的示例路径"))
     promote.add_argument("--apply", metavar="PLAN", default="")
+    correct = command(mem, "correct", "Preview a versioned correction.", "预览替代现行规则的新版本。")
+    correct.add_argument("previous")
+    correct.add_argument("slug")
+    correct.add_argument("replacement")
+    correct.add_argument("--apply", metavar="PLAN", default="")
     command(mem, "reindex", "Rebuild the search index.", "重建搜索索引。")
     aud = command(subs, "audit", "Inspect tracked material.", "检查已跟踪的文件和提交信息。")
     mode = aud.add_mutually_exclusive_group()
@@ -183,7 +189,9 @@ def _run(args):
         if args.action == "feedback":
             return memory.feedback(args.slug, args.rating == "helpful")
         if args.action == "promote":
-            return memory.promote(args.slug, args.rule, args.incidents, apply=args.apply)
+            return memory.promote(args.slug, args.rule, args.incidents, apply=args.apply, exclude=args.exclude)
+        if args.action == "correct":
+            return memory.correct(args.previous, args.slug, args.replacement, apply=args.apply)
         if args.action == "get":
             return memory.read(args.slug)
         if args.action == "reindex":

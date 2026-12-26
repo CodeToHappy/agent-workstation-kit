@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import fnmatch
 import json
 import re
 import sqlite3
@@ -63,7 +64,7 @@ def _parse(path, raw):
 
 def _index(db, root, force):
     files = []
-    fingerprint = hashlib.sha256(("kit:v2:" + now()[:10]).encode())
+    fingerprint = hashlib.sha256(("kit:v3:" + now()[:10]).encode())
     for path in sorted(root.glob("*.md")):
         if linked(path) or not path.is_file() or path.stat().st_size > MAX_BODY * 4 + 4096:
             raise KitError("Unsupported memory file.")
@@ -222,27 +223,51 @@ class Memory:
                 "needs_review": {d["slug"]: d["review"] for d in active if d["review"]},
                 "candidates": {p: sorted(ids) for p, ids in buckets.items() if len(ids) >= 2}}
 
-    def promote(self, slug, rule, incidents, *, apply=""):
+    def correct(self, previous, slug, replacement, *, apply=""):
+        """Replace a short current rule as a new version. Never edit the original file."""
+        previous, slug = _slug(previous), _slug(slug)
+        replacement = clean_text(replacement)
+        with self._catalog() as db:
+            docs = self._docs(db)
+            old = docs.get(previous)
+            if (not old or old["status"] != "active" or old["layer"] not in ("M1", "M2", "M3")
+                    or slug in docs or categories(slug)):
+                raise KitError("Choose a current M1–M3 note and an unused replacement ID.")
+            dependents = sorted(d["slug"] for d in docs.values()
+                                if d["status"] == "active" and previous in d["depends_on"])
+            plan_id = hashlib.sha256(json.dumps([old, slug, replacement, dependents], sort_keys=True).encode()).hexdigest()
+            if apply:
+                if apply != plan_id:
+                    raise KitError("Preview changed. Review the source again.")
+                fields = {k: old[k] for k in ("touches", "depends_on", "derived_from")}
+                self._create(slug, replacement, replacement, old["layer"], [previous], fields)
+        return {"applied": bool(apply), "plan": plan_id, "recheck": dependents, "previous": previous,
+                "before": old["body"], "slug": slug, "after": replacement}
+
+    def promote(self, slug, rule, incidents, *, apply="", exclude=""):
         slug, rule = _slug(slug), clean_text(rule)
         with self._catalog() as db:
             docs = self._docs(db)
             ids = sorted(set(_references(incidents)))
             cases = [docs.get(k) for k in ids]
-            if (slug in docs or len(ids) < 2 or any(not c or c["status"] != "active" or
+            if (slug in docs or categories(slug) or len(ids) < 2 or any(not c or c["status"] != "active" or
                     c["layer"] != "M4" or c["review"] for c in cases)):
                 raise KitError("Choose a new rule ID and at least two active incidents.")
             shared = sorted(set.intersection(*(set(c["touches"]) for c in cases)))
             if not shared:
                 raise KitError("The incidents must share a file pattern.")
+            excluded = recall.paths(exclude)
+            if any(fnmatch.fnmatchcase(p, pattern) for p in excluded for pattern in shared):
+                raise KitError("The proposed scope also matches a negative example. Narrow the file patterns.")
             evidence = [{k: v for k, v in case.items() if k != "feedback"} for case in cases]
-            plan_id = hashlib.sha256(json.dumps([slug, rule, evidence], sort_keys=True).encode()).hexdigest()
+            plan_id = hashlib.sha256(json.dumps([slug, rule, evidence, excluded], sort_keys=True).encode()).hexdigest()
             if apply:
                 if apply != plan_id:
                     raise KitError("Preview changed. Review the incidents again.")
                 self._create(slug, rule, rule, "M2", [], recall.fields(
                     touches=",".join(shared), derived_from=",".join(ids)))
         return {"slug": slug, "rule": rule, "paths": shared, "plan": plan_id, "applied": bool(apply),
-                "evidence": [{"id": c["slug"], "summary": c["description"]} for c in cases]}
+                "excluded_paths": excluded, "evidence": [{"id": c["slug"], "summary": c["description"]} for c in cases]}
 
     def _create(self, slug, description, body, layer, old, fields):
         path = confined(self.root, slug + ".md")
